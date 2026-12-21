@@ -13,7 +13,28 @@ public static class LabNative {
     [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback,IntPtr p);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int id,out Rect r,int size);
+    public static Rect Frame(IntPtr h,int width,int height) {
+        Rect r;
+        if(DwmGetWindowAttribute(h,9,out r,Marshal.SizeOf(typeof(Rect)))==0 && r.r-r.l==width && r.b-r.t==height) return r;
+        return Bounds(h);
+    }
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h,IntPtr dc);
+    [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
+    public static bool Purple(IntPtr canvas,int x,int y) {
+        if(Class(canvas)!="DriftWinCanvas") throw new Exception("Expected canvas");
+        Point p=new Point{x=x,y=y};
+        if(!ClientToScreen(canvas,ref p))return false;
+        var dc=GetDC(IntPtr.Zero);
+        try {
+            uint c=GetPixel(dc,p.x,p.y);
+            return (c>>16)>180 && (c&255)>120 && (c&255)<180 && ((c>>8)&255)<145;
+        } finally {ReleaseDC(IntPtr.Zero,dc);}
+    }
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h,int cmd);
+    [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h,int flags);
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(int t,ref Gui gui);
     [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h,out int pid);
@@ -42,4 +63,9 @@ public static class LabNative {
     }
     struct Point {public int x,y;}
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
+    public static int[] Origin(IntPtr h){
+        Point p=new Point();
+        if(!ClientToScreen(h,ref p))throw new Exception("Stale HWND");
+        return new[]{p.x,p.y};
+    }
 }

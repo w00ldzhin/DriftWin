@@ -1,18 +1,27 @@
 # Лаборатория ввода · этап 1
 
-Здесь два отдельных эксперимента. Обычный Run.ps1 сравнивает штатную доставку через dist/DriftWin.exe с независимой проверкой UI Automation из Windows PowerShell. С ключом -Bridge события идут только в тестовый холст DriftWinLab. PowerShell считывает результаты. Вызовы шаблонов UIA выполняет Rust.
+Обычный Run.ps1 сравнивает штатную доставку через dist/DriftWin.exe с независимой проверкой UI Automation из Windows PowerShell. С ключом -Bridge мышь направлена в холст DriftWinLab. В LAB 1.2 Rust выбирает между сообщениями и UIA. Специальные контрольные воздействия описаны ниже.
 
 Запуск из корня проекта в PowerShell. Нужен интерактивный рабочий стол. Тестовые окна будут видны и могут получать фокус. На время автоматических проверок оставьте мышь и клавиатуру в покое.
 
 ```powershell
 powershell.exe -NoProfile -File tests/lab/Geometry.Tests.ps1
+powershell.exe -NoProfile -File tests/lab/Latency.Tests.ps1
 pwsh -NoProfile -File tests/lab/Build.ps1
+powershell.exe -NoProfile -STA -File tests/lab/Run.ps1 -Apps Wpf -Bridge -Pair
+powershell.exe -NoProfile -STA -File tests/lab/Run.ps1 -Apps Wpf -Bridge -Transient
+powershell.exe -NoProfile -STA -File tests/lab/Run.ps1 -Apps Wpf -Bridge -Stress
+powershell.exe -NoProfile -STA -File tests/lab/ShellDrop.ps1
 powershell.exe -NoProfile -STA -File tests/lab/Run.ps1 -Apps Wpf
 powershell.exe -NoProfile -STA -File tests/lab/Run.ps1 -Apps Wpf -Bridge -Manual
 powershell.exe -NoProfile -STA -Command "& .\tests\lab\Run.ps1 -Apps Wpf,Chrome,Code,Terminal,Explorer,Notepad -Bridge -Accessibility"
 ```
 
-- Build.ps1 создаёт отдельную копию исходников в target/interaction-lab с заменой модуля input и названия окна. Cargo использует локальный кеш. Исполняемый файл находится в target/interaction-lab/target/release/DriftWinLab.exe. Основная сборка не меняется.
+- Build.ps1 создаёт отдельную копию исходников в target/interaction-lab, подключает input, legacy, owned и wpf и меняет обработчики и проекцию только в копии. Cargo использует локальный кеш. Исполняемый файл находится в target/interaction-lab/target/release/DriftWinLab.exe. Основная сборка не меняется.
+- -Pair создаёт два тестовых WPF-окна. Проверка 1 → 2 → 1 отправляет WM_CHAR непосредственно стенду только после проверки фокуса поля, foreground и заголовка. Это контрольный символ, физическую клавиатуру проверяют с -Pair -Manual.
+- -Transient исследует DPI через геометрию UIA. Правый клик в активном поле и команды идут через холст. Показ модального окна инициирует сам стенд по WM_APP+4. Проверяем один пиксель цвета кнопки без сохранения изображения и закрытие по клику.
+- Обычный WPF -Bridge измеряет координаты строки по GetRectFromCharacterIndex. После перетаскивания Thumb проверяйте рост offset и попадание target в actual без дальнейшей прокрутки. -Stress добавляет 80 кликов без задержки после серии из 40 с интервалом 55 мс. Латентность в мкс. Код завершения не заменяет проверку счётчиков.
+- Code использует локальную копию monaco как extensionDevelopmentPath для своего синтетического файла. Контрольная команда select.flag проверяет редактор независимо от мыши. ShellDrop отдельно копирует синтетический файл между двумя новыми папками под target через COM. Другие файлы не затрагиваются.
 - -Manual открывает WPF-стенд на 90 секунд. В тестовом окне нажмите Pulse, попробуйте поставить каретку, набрать несколько символов, выделить текст в обе стороны, прокрутить и одновременно перемещать камеру тачпадом. Аварийный выход Ctrl+Alt+Q. Для самостоятельного запуска используйте только тестовые окна. Малая кнопка, неверно выбранная через UIA, может выполнить реальное действие.
 - -Inspect перечисляет технические свойства элементов. -Accessibility включает --force-renderer-accessibility для отдельного профиля Chrome или VS Code. -ScreenReader включает editor.accessibilitySupport только в тестовом профиле VS Code. Оба варианта нужны для диагностики доступности дерева. Браузер и редактор используют локальные файлы с синтетическим содержимым.
 - Для Terminal используется уже распакованный Microsoft Windows Terminal x64 внутри target/wt-lab с файлом .portable рядом с WindowsTerminal.exe. Скрипт не устанавливает ПО. Терминал печатает тестовые строки и ждёт 40 секунд без выполнения пользовательского ввода.
@@ -20,4 +29,4 @@ powershell.exe -NoProfile -STA -Command "& .\tests\lab\Run.ps1 -Apps Wpf,Chrome,
 
 Каждая серия печатает наблюдения. Код 0 означает завершение сценария. Реальную совместимость определяйте по изменению состояния. Для текста важны переход от пустого диапазона к непустому, сравнение границ и фактический фокус. Для кнопки требуется ровно одно новое событие.
 
-В заголовке DriftWpf счётчики идут в порядке WM_LBUTTONDOWN, PreviewMouseDown, Click, указатель над источником при нажатии, захват источником при нажатии, клавиатурный фокус поля, длина выделения, смещение прокрутки, открытия меню. В DriftLab идут Click, активность поля, длина выделения, scrollTop, contextmenu, dragstart и drop. Текст с клавиатуры не журналируется.
+В заголовке DriftWpf счётчики идут в порядке WM_LBUTTONDOWN, PreviewMouseDown, Click, указатель над источником при нажатии, захват источником при нажатии, клавиатурный фокус поля, длина выделения, смещение прокрутки, открытия меню, команды меню, подтверждения диалога, изменения текста, верх и низ первой выделенной строки относительно поля в физических пикселях. В DriftLab идут Click, активность поля, длина выделения, scrollTop, contextmenu, dragstart и drop. Текст с клавиатуры не журналируется.

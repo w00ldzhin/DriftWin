@@ -1,5 +1,6 @@
-param([ValidateSet('Wpf','Chrome','Code','Notepad','Explorer','Terminal')][string[]]$Apps=@('Wpf'),[switch]$Inspect,[switch]$Accessibility,[switch]$Bridge,[switch]$Manual,[switch]$ScreenReader)
+param([ValidateSet('Wpf','Chrome','Code','Notepad','Explorer','Terminal')][string[]]$Apps=@('Wpf'),[switch]$Inspect,[switch]$Accessibility,[switch]$Bridge,[switch]$Manual,[switch]$ScreenReader,[switch]$Transient,[switch]$Pair,[switch]$Stress)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/Latency.ps1"
 Set-Location -LiteralPath (Split-Path (Split-Path $PSScriptRoot))
 Add-Type -AssemblyName WindowsBase,UIAutomationClient,UIAutomationTypes
 Add-Type -Path "$PSScriptRoot/Geometry.cs"
@@ -23,7 +24,8 @@ function Start-Fixture {
             $profile=New-Item -ItemType Directory -Path "$dir/code/User" -Force
             $support=if($ScreenReader){'on'}else{'auto'}
             @{'workbench.startupEditor'='none';'telemetry.telemetryLevel'='off';'update.mode'='none';'editor.accessibilitySupport'=$support} | ConvertTo-Json | Set-Content -LiteralPath "$profile/settings.json" -Encoding Ascii
-            Start-Process "$env:LOCALAPPDATA/Programs/Microsoft VS Code/Code.exe" -ArgumentList "--disable-extensions $enable --new-window --user-data-dir `"$dir/code`" `"$file`"" -PassThru
+            Copy-Item -Recurse -LiteralPath "$PSScriptRoot/monaco" -Destination "$dir/monaco"
+            Start-Process "$env:LOCALAPPDATA/Programs/Microsoft VS Code/Code.exe" -ArgumentList "--disable-extensions $enable --new-window --extensionDevelopmentPath=`"$dir/monaco`" --user-data-dir `"$dir/code`" `"$file`"" -PassThru
         }
         'Explorer' {
             $folder=New-Item -ItemType Directory -Path "$dir/$token"
@@ -87,7 +89,7 @@ function Set-Scale([int]$scale){
     $idx=[array]::IndexOf(@(25,50,100,150),$scale)
     if($idx -lt 0){throw 'bad scale'}
     Click-Canvas (30+72*$idx) 25
-    $script:map=[LabMap]::new($bounds.l,$bounds.t,($bounds.r-$bounds.l),($bounds.b-$bounds.t),$scale)
+    $script:map=[LabMap]::new($frame.l,$frame.t,($frame.r-$frame.l),($frame.b-$frame.t),$scale,$texW,$texH)
 }
 function Run-Case {
     $old=[LabNative]::Visible()
@@ -105,23 +107,43 @@ function Run-Case {
             Start-Sleep -Milliseconds 1200
         }
         $exe=if($Bridge){"$base/interaction-lab/target/release/DriftWinLab.exe"}else{"$PWD/dist/DriftWin.exe"}
-        $hostProc=Start-Process -FilePath $exe -ArgumentList "$h --measure" -RedirectStandardOutput "$dir/$app.log" -PassThru
+        $arguments="$h --measure"
+        if ($Pair -and $app -eq 'Wpf') {
+            $proc=Start-Fixture
+            $second=Find-Fixture
+            $arguments="$h $second --measure"
+        }
+        $hostProc=Start-Process -FilePath $exe -ArgumentList $arguments -RedirectStandardOutput "$dir/$app.log" -PassThru
         Start-Sleep -Milliseconds 520
         $hostProc.Refresh()
         $canvas=$hostProc.MainWindowHandle
         if([LabNative]::Class($canvas) -ne 'DriftWinCanvas'){throw 'Canvas unavailable'}
-        "=== $app rect=$($bounds.l),$($bounds.t),$($bounds.r),$($bounds.b) class=$([LabNative]::Class($h))"
+        $texW=$bounds.r-$bounds.l
+        $texH=$bounds.b-$bounds.t
+        if ($Bridge -and (Get-Content "$dir/$app.log" -First 1) -match '^texture=(\d+)x(\d+)$') {
+            $texW=[int]$Matches[1]
+            $texH=[int]$Matches[2]
+        }
+        $frame=if ($Bridge){[LabNative]::Frame($h,$texW,$texH)}else{$bounds}
+        "=== $app frame=$($frame.l),$($frame.t),$($frame.r),$($frame.b) class=$([LabNative]::Class($h))"
         if ($Manual -and $app -eq 'Wpf') {
             [void]$hostProc.WaitForExit(90000)
             "manual $(Read-State)"
-        } elseif ($Inspect) {Show-Controls | Select-Object -First 22}
+            if($Pair){"second $([LabNative]::Title($second))"}
+        } elseif ($Pair -and $app -eq 'Wpf'){Test-Pair}
+        elseif ($Transient -and $app -eq 'Wpf'){Test-Transient}
+        elseif ($Inspect) {Show-Controls | Select-Object -First 22}
         else {Test-Routes}
     } finally {
         if($hostProc -and !$hostProc.HasExited){
             [void]$hostProc.CloseMainWindow()
             [void]$hostProc.WaitForExit(2000)
         }
-        if(Test-Path "$dir/$app.log"){Get-Content "$dir/$app.log"}
+        if(Test-Path "$dir/$app.log"){
+            $logs=Get-Content "$dir/$app.log"
+            $logs | Where-Object {$_ -notmatch '^(completed |UIA hit |UIA Invoke)'}
+            if(Get-Command Measure-LabLatency -ErrorAction SilentlyContinue){Measure-LabLatency -Lines $logs | ConvertTo-Json -Compress}
+        }
         if($h -ne [IntPtr]::Zero -and [LabNative]::Pid($h) -eq $pidFound){
             $end=[LabNative]::Bounds($h)
             "geometry=$($end.l -eq $bounds.l -and $end.r -eq $bounds.r -and $end.t -eq $bounds.t -and $end.b -eq $bounds.b)"
@@ -138,6 +160,7 @@ function Run-Case {
                 [void][LabNative]::PostMessage($h,16,0,0)
             }
         }
+        if($Pair -and $app -eq 'Wpf' -and !$proc.HasExited){[void]$proc.CloseMainWindow()}
         if($app -eq 'Wpf'){Get-Content "$base/wpf.err"}
     }
 }

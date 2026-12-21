@@ -3,10 +3,12 @@ using System;
 // Replay the prototype's initial camera anchor. Never move a physical pointer.
 public sealed class LabMap {
     readonly int x, y, w, h, dw, dh;
-    public LabMap(int left,int top,int width,int height,int percent) {
+    public LabMap(int left,int top,int width,int height,int percent)
+        :this(left,top,width,height,percent,width,height){}
+    public LabMap(int left,int top,int width,int height,int percent,int textureWidth,int textureHeight) {
         x=left; y=top; w=width; h=height;
-        dw=(int)Math.Round(w*percent/100.0,MidpointRounding.AwayFromZero);
-        dh=(int)Math.Round(h*percent/100.0,MidpointRounding.AwayFromZero);
+        dw=(int)Math.Round(textureWidth*percent/100.0,MidpointRounding.AwayFromZero);
+        dh=(int)Math.Round(textureHeight*percent/100.0,MidpointRounding.AwayFromZero);
         if(dw<=0 || dh<=0) throw new ArgumentOutOfRangeException();
     }
     public int[] Project(int sx,int sy) {

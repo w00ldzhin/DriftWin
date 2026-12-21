@@ -10,7 +10,7 @@ function Check-Source {
 function Read-State {
     Start-Sleep -Milliseconds 420
     $title=[LabNative]::Title($h)
-    if($title -match 'Drift(Wpf|Lab) [0-9 ]+'){return $Matches[0].Trim()}
+    if($title -match 'Drift(Wpf|Lab) [0-9 -]+'){return $Matches[0].Trim()}
     return 'no counters'
 }
 function Get-Point($element,[int]$dx,[int]$dy) {
@@ -139,8 +139,9 @@ function Test-Buttons($btn,$edit){
     Send-Event 517 $p[0] $p[1]
     "context $(Read-State)"
     if($app -eq 'Chrome'){
-        $src=Get-Point $btn 40 256
-        $dst=Get-Point $btn 210 256
+        $ratio=$btn.Current.BoundingRectangle.Width/160
+        $src=Get-Point $btn (40*$ratio) (256*$ratio)
+        $dst=Get-Point $btn (210*$ratio) (256*$ratio)
         Send-Drag $src $dst
         "drop $(Read-State)"
     }
@@ -213,8 +214,12 @@ function Test-Routes {
     }
 }
 
-# Only mouse messages to the lab canvas. UIA here is a read-only observer.
+# Mouse events go to the canvas. Code also has an independent selection control.
 function Test-Bridge {
+    if ($app -eq 'Code'){
+        for($i=0;$i -lt 30 -and !(Test-Path "$dir/monaco.json");$i++){Start-Sleep -Milliseconds 150}
+        "extension before=$(Get-Content "$dir/monaco.json")"
+    }
     $btn=$nodes | Where-Object {$_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $_.Current.Name -eq 'Pulse'} | Select-Object -First 1
     if($app -eq 'Explorer'){
         $items=@($nodes | Where-Object {$_.Current.ClassName -eq 'UIItem' -and $_.Current.Name -match '^Drift(Alpha|Beta)'})
@@ -257,19 +262,47 @@ function Test-Bridge {
         $len=Read-Selection $t
         "$s collapsed=$caret selected=$len focused=$($edit.Current.HasKeyboardFocus) fg=$([LabNative]::GetForegroundWindow() -eq $h)"
         if($btn){"drag $(Read-State)"}
-        if($app -eq 'Code' -and $len -eq 0){break}
+        if($app -eq 'Code'){
+            "extension after=$(Get-Content "$dir/monaco.json")"
+            if ($len -eq 0){break}
+        }
+    }
+    if ($app -eq 'Code'){
+        New-Item -ItemType File -Path "$dir/select.flag" | Out-Null
+        Start-Sleep -Milliseconds 550
+        "extension command=$(Get-Content "$dir/monaco.json") UIA=$(Read-Selection $t)"
     }
     if ($btn) {
         Send-Event 522 $a[0] $a[1] (-120 -shl 16)
         "wheel $(Read-State)"
     }
+    if ($app -eq 'Chrome'){
+        Set-Scale 50
+        $ratio=$btn.Current.BoundingRectangle.Width/160
+        $src=Get-Point $btn (40*$ratio) (256*$ratio)
+        $dst=Get-Point $btn (210*$ratio) (256*$ratio)
+        Send-Drag $src $dst
+        "native drop $(Read-State)"
+    }
     if ($app -eq 'Wpf') {
+        foreach($z in 25,50,100,150){
+            Set-Scale $z
+            $thumb=Get-Elements | Where-Object {$_.Current.ClassName -eq 'Thumb'} | Select-Object -First 1
+            $box=$thumb.Current.BoundingRectangle
+            $p=Get-Point $thumb ($box.Width/2) ($box.Height/2)
+            $offset=[int]((Read-State).Split(' ')[8])
+            Send-Drag $p @($p[0],($p[1]+32*$z/100))
+            $newOffset=[int]((Read-State).Split(' ')[8])
+            "$z thumb offset=$offset -> $newOffset"
+            foreach($dy in 65,185,275){
+                $a=Get-Point $edit 35 $dy
+                $b=Get-Point $edit 125 $dy
+                Send-Drag $a $b
+                $state=(Read-State).Split(' ')
+                "$z row target=$dy actual=$($state[13])..$($state[14]) selected=$($state[7]) scroll=$($state[8])"
+            }
+        }
         Set-Scale 100
-        $thumb=$nodes | Where-Object {$_.Current.ClassName -eq 'Thumb'} | Select-Object -First 1
-        $p=Get-Point $thumb 8 10
-        "thumb target=$p"
-        Send-Drag $p @($p[0],($p[1]+48))
-        "thumb $(Read-State)"
         $p=Get-Point $btn 60 22
         Send-Drag $p @(($p[0]+5),$p[1])
         "button with motion $(Read-State)"
@@ -283,5 +316,98 @@ function Test-Bridge {
         Start-Sleep -Milliseconds 600
         $after=[int]([LabNative]::Title($h).Split(' ')[3])
         "burst requested=40 observed=$($after-$before) elapsed_ms=$($timer.ElapsedMilliseconds)"
+        if ($Stress){
+            foreach($i in 1..80){Send-Event 513 $p[0] $p[1] 1;Send-Event 514 $p[0] $p[1]}
+            Start-Sleep -Milliseconds 1800
+            "overload requested=80 observed=$([int]([LabNative]::Title($h).Split(' ')[3])-$after)"
+        }
+    }
+}
+
+function Test-Transient {
+    $edit=Get-Elements | Where-Object {$_.Current.ClassName -eq 'TextBox'} | Select-Object -First 1
+    $origin=[LabNative]::Origin($h)
+    $factor=[LabNative]::GetDpiForWindow($h)/96.0
+    $r=$edit.Current.BoundingRectangle
+    $text=$edit.GetCurrentPattern($textPat)
+    "relative textbox=$($r.X-$origin[0]),$($r.Y-$origin[1]) factor=$factor"
+    $vis=$text.GetVisibleRanges()
+    "visible count=$($vis.Count) boxes=$($vis[0].GetBoundingRectangles().Count)"
+    foreach($v in $vis | Select-Object -First 2) {
+        $rect=@($v.GetBoundingRectangles())[0]
+        "first visible line length=$($v.GetText(1000).Length) relative=$($rect.X-$origin[0]),$($rect.Y-$origin[1])"
+    }
+    foreach($y in 12,65,185,275){
+        foreach($f in 1.0,$factor){
+            $pos=[Windows.Point]::new(($origin[0]+($r.X+65-$origin[0])/$f),($origin[1]+($r.Y+$y-$origin[1])/$f))
+            try{$probe=$text.RangeFromPoint($pos)}catch{"range factor=$f y=$y outside";continue}
+            $probe.ExpandToEnclosingUnit(0)
+            $box=@($probe.GetBoundingRectangles())[0]
+            $prefix=$text.DocumentRange
+            $prefix.MoveEndpointByRange(1,$probe,0)
+            "range factor=$f y=$y index=$($prefix.GetText(1000).Length) char=($($box.X-$r.X),$($box.Y-$r.Y)) height=$($box.Height)"
+        }
+    }
+    Set-Scale 50
+    $p=Get-Point $edit 85 60
+    Click-Canvas $p[0] $p[1]
+    Start-Sleep -Milliseconds 300
+    if([LabNative]::GetForegroundWindow() -eq $h -and $edit.Current.HasKeyboardFocus){
+        [void][LabNative]::PostMessage($h,258,65,1)
+    }
+    "focus probe $(Read-State)"
+    $prior=[LabNative]::Visible()
+    Send-Event 516 $p[0] $p[1] 2
+    Send-Event 517 $p[0] $p[1]
+    Start-Sleep -Milliseconds 700
+    "menu opened $(Read-State)"
+    foreach($hw in [LabNative]::Visible()){
+        if($prior -contains $hw -or [LabNative]::Pid($hw) -ne $pidFound){continue}
+        $owned=[LabNative]::GetWindow($hw,4) -eq $h
+        "menu class=$([LabNative]::Class($hw)) owned=$owned"
+        $menu=$uia::FromHandle($hw)
+        $item=$menu.FindFirst(4,[Windows.Automation.PropertyCondition]::new($uia::NameProperty,'Fixture command'))
+        if($owned -and $item){
+            $q=Get-Point $item 25 12
+            Click-Canvas $q[0] $q[1]
+        }
+    }
+    "menu click $(Read-State)"
+    [void][LabNative]::PostMessage($h,256,27,0)
+    Start-Sleep -Milliseconds 600
+    [void][LabNative]::PostMessage($h,32772,0,0)
+    Start-Sleep -Milliseconds 900
+    $popup=[LabNative]::Visible() | Where-Object {[LabNative]::Pid($_) -eq $pidFound -and [LabNative]::Title($_) -eq 'Lab confirmation'} | Select-Object -First 1
+    if(!$popup){throw 'No test dialog'}
+    $dlg=$uia::FromHandle($popup)
+    $ok=$dlg.FindFirst(4,[Windows.Automation.PropertyCondition]::new($uia::NameProperty,'Accept test'))
+    $pt=Get-Point $ok 60 40
+    "dialog owned=$([LabNative]::GetWindow($popup,4) -eq $h) purple=$([LabNative]::Purple($canvas,$pt[0],$pt[1]))"
+    Click-Canvas $pt[0] $pt[1]
+    "dialog click $(Read-State) closed=$([LabNative]::Pid($popup) -ne $pidFound)"
+    if([LabNative]::Pid($popup) -eq $pidFound){[void][LabNative]::PostMessage($popup,16,0,0)}
+}
+
+function Test-Pair {
+    foreach($s in 25,50,100,150){
+        Set-Scale $s
+        foreach($dest in $h,$second,$h){
+            $box=[LabNative]::Frame($dest,$texW,$texH)
+            $idx=if($dest -eq $h){1}else{2}
+            $edit=$uia::FromHandle($dest).FindFirst(4,[Windows.Automation.PropertyCondition]::new($uia::ClassNameProperty,'TextBox'))
+            $rect=$edit.Current.BoundingRectangle
+            $x=28+($rect.X-$box.l+60+($idx-1)*($texW+48))*$s/100
+            $y=76+($rect.Y-$box.t+40)*$s/100
+            Click-Canvas $x $y
+            Start-Sleep -Milliseconds 200
+            $before=[int]([LabNative]::Title($dest).Split(' ')[12])
+            $fg=[LabNative]::GetForegroundWindow() -eq $dest
+            if ($fg -and $edit.Current.HasKeyboardFocus -and [LabNative]::Title($dest) -like 'DriftWpf *'){
+                [void][LabNative]::PostMessage($dest,258,65,1)
+            }
+            Start-Sleep -Milliseconds 100
+            $after=[int]([LabNative]::Title($dest).Split(' ')[12])
+            "$s target=$idx fg=$fg focused=$($edit.Current.HasKeyboardFocus) edits=$($after-$before)"
+        }
     }
 }
