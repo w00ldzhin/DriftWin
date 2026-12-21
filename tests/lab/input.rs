@@ -52,33 +52,107 @@ struct Active {
     start: Pos,
     element: IUIAutomationElement,
     range: Option<(IUIAutomationTextPattern, IUIAutomationTextRange)>,
+    thumb: Option<Thumb>,
+}
+fn scroll_value(min: f64, max: f64, initial: f64, travel: i32, dy: i32) -> Option<f64> {
+    (travel > 0 && max > min && min.is_finite() && max.is_finite() && initial.is_finite())
+        .then(|| (initial + (max - min) * f64::from(dy) / f64::from(travel)).clamp(min, max))
+}
+struct Thumb {
+    provider: IUIAutomationScrollPattern,
+    initial: f64,
+    travel: i32,
+}
+fn vertical_thumb(
+    uia: &IUIAutomation,
+    bar: &IUIAutomationElement,
+    p: Pos,
+) -> Result<Option<Thumb>> {
+    unsafe {
+        let b = bar.CurrentBoundingRectangle()?;
+        if b.bottom - b.top <= b.right - b.left {
+            return Ok(None);
+        }
+        let mut top = b.top;
+        let mut bottom = b.bottom;
+        let mut height = 0;
+        let controls = bar.FindAll(TreeScope_Children, &uia.CreateTrueCondition()?)?;
+        for i in 0..controls.Length()? {
+            let el = controls.GetElement(i)?;
+            let kind = el.CurrentControlType()?;
+            let r = el.CurrentBoundingRectangle()?;
+            if kind == UIA_ThumbControlTypeId && area(r, p).is_some() {
+                height = r.bottom - r.top
+            }
+            if kind == BUTTON && r.top == b.top {
+                top = r.bottom
+            }
+            if kind == BUTTON && r.bottom == b.bottom {
+                bottom = r.top
+            }
+        }
+        let travel = bottom - top - height;
+        println!(
+            "UIA scroll structure children={} thumb={} travel={}",
+            controls.Length()?,
+            height,
+            travel
+        );
+        if height <= 0 || travel <= 0 {
+            return Ok(None);
+        }
+        let parent = uia.ControlViewWalker()?.GetParentElement(bar)?;
+        let provider =
+            parent.GetCurrentPatternAs::<IUIAutomationScrollPattern>(UIA_ScrollPatternId)?;
+        if !provider.CurrentVerticallyScrollable()?.as_bool() {
+            return Ok(None);
+        }
+        println!("UIA thumb");
+        Ok(Some(Thumb {
+            initial: provider.CurrentVerticalScrollPercent()?,
+            travel,
+            provider,
+        }))
+    }
 }
 
 // Resolve a control inside the chosen source. Avoid invoking arbitrary ancestors.
 fn hit(uia: &IUIAutomation, event: Event) -> Result<Option<IUIAutomationElement>> {
     unsafe {
         let root = uia.ElementFromHandle(Handle(event.window as _))?;
-        let nodes = root.FindAll(TreeScope_Descendants, &uia.CreateTrueCondition()?)?;
+        // Fetch geometry once per hit, without reusing stale state between presses.
+        let cache = uia.CreateCacheRequest()?;
+        for id in [
+            UIA_BoundingRectanglePropertyId,
+            UIA_ControlTypePropertyId,
+            UIA_IsEnabledPropertyId,
+            UIA_IsOffscreenPropertyId,
+        ] {
+            cache.AddProperty(id)?;
+        }
+        let nodes =
+            root.FindAllBuildCache(TreeScope_Descendants, &uia.CreateTrueCondition()?, &cache)?;
         let mut candidate = None;
         let mut smallest = i64::MAX;
         for i in 0..nodes.Length()? {
             let Ok(el) = nodes.GetElement(i) else {
                 continue;
             };
-            let Ok(r) = el.CurrentBoundingRectangle() else {
+            let Ok(r) = el.CachedBoundingRectangle() else {
                 continue;
             };
             let Some(size) = area(r, event.p) else {
                 continue;
             };
             if size >= smallest
-                || !el.CurrentIsEnabled()?.as_bool()
-                || el.CurrentIsOffscreen()?.as_bool()
+                || !el.CachedIsEnabled()?.as_bool()
+                || el.CachedIsOffscreen()?.as_bool()
             {
                 continue;
             }
-            let kind = el.CurrentControlType()?;
-            if !matches!(kind, BUTTON | LISTITEM | EDIT | DOCUMENT)
+            let kind = el.CachedControlType()?;
+            if kind != UIA_ScrollBarControlTypeId
+                && !matches!(kind, BUTTON | LISTITEM | EDIT | DOCUMENT)
                 && !(kind == TEXT && el.CurrentClassName()? == "TermControl")
             {
                 continue;
@@ -116,7 +190,12 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
             let Some(a) = active.as_ref().filter(|a| a.window == ev.window) else {
                 return Ok(());
             };
-            if let Some((text, anchor)) = &a.range {
+            if let Some(t) = &a.thumb {
+                if let Some(value) = scroll_value(0., 100., t.initial, t.travel, ev.p.1 - a.start.1)
+                {
+                    t.provider.SetScrollPercent(-1., value)?;
+                }
+            } else if let Some((text, anchor)) = &a.range {
                 if moved(a.start, ev.p) {
                     let end = text.RangeFromPoint(pos)?;
                     let range = anchor.Clone()?;
@@ -130,7 +209,7 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                     anchor.Select()?;
                 }
             } else if ev.msg == WM_LBUTTONUP
-                && !moved(a.start, ev.p)
+                && (a.element.CurrentControlType()? == BUTTON || !moved(a.start, ev.p))
                 && area(a.element.CurrentBoundingRectangle()?, ev.p).is_some()
             {
                 match a.element.CurrentControlType()? {
@@ -155,6 +234,7 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
             *active = None;
         }
         let Some(el) = hit(uia, ev)? else {
+            println!("UIA no actionable control");
             return Ok(());
         };
         match ev.msg {
@@ -171,6 +251,12 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                 )?;
             }
             WM_LBUTTONDOWN => {
+                println!("UIA hit {}", el.CurrentControlType()?.0);
+                let thumb = if el.CurrentControlType()? == UIA_ScrollBarControlTypeId {
+                    vertical_thumb(uia, &el, ev.p)?
+                } else {
+                    None
+                };
                 let range = if matches!(el.CurrentControlType()?, EDIT | DOCUMENT | TEXT) {
                     let text =
                         el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)?;
@@ -190,6 +276,7 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                     start: ev.p,
                     element: el,
                     range,
+                    thumb,
                 });
             }
             _ => {}
@@ -320,6 +407,13 @@ impl Mouse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn thumb_uses_track_without_arrows_and_clamps_both_ends() {
+        assert_eq!(scroll_value(10., 110., 30., 160, 80), Some(80.));
+        assert_eq!(scroll_value(10., 110., 30., 160, -50), Some(10.));
+        assert_eq!(scroll_value(10., 110., 30., 160, 200), Some(110.));
+        assert_eq!(scroll_value(10., 110., 30., 0, 20), None);
+    }
     #[test]
     fn ignore_hover_during_synthetic_or_cancelled_drag() {
         assert!(!drag_motion(0));

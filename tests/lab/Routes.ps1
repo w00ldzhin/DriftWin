@@ -263,4 +263,25 @@ function Test-Bridge {
         Send-Event 522 $a[0] $a[1] (-120 -shl 16)
         "wheel $(Read-State)"
     }
+    if ($app -eq 'Wpf') {
+        Set-Scale 100
+        $thumb=$nodes | Where-Object {$_.Current.ClassName -eq 'Thumb'} | Select-Object -First 1
+        $p=Get-Point $thumb 8 10
+        "thumb target=$p"
+        Send-Drag $p @($p[0],($p[1]+48))
+        "thumb $(Read-State)"
+        $p=Get-Point $btn 60 22
+        Send-Drag $p @(($p[0]+5),$p[1])
+        "button with motion $(Read-State)"
+        $before=[int]((Read-State).Split(' ')[3])
+        $timer=[Diagnostics.Stopwatch]::StartNew()
+        foreach ($i in 1..40) {
+            Send-Event 513 $p[0] $p[1] 1
+            Send-Event 514 $p[0] $p[1]
+            [Threading.Thread]::Sleep(55)
+        }
+        Start-Sleep -Milliseconds 600
+        $after=[int]([LabNative]::Title($h).Split(' ')[3])
+        "burst requested=40 observed=$($after-$before) elapsed_ms=$($timer.ElapsedMilliseconds)"
+    }
 }

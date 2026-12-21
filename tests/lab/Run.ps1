@@ -66,7 +66,7 @@ function Show-Controls {
         $kind=$c.ControlType.ProgrammaticName.Split('.')[1]
         $r=$c.BoundingRectangle
         if($r.IsEmpty -or $c.IsOffscreen){continue}
-        if ($kind -in 'Document','Edit','Text','ListItem','DataItem','TreeItem','Custom','Pane','TabItem' -or $c.Name -eq 'Pulse'){
+        if ($app -eq 'Wpf' -or $kind -in 'Document','Edit','Text','ListItem','DataItem','TreeItem','Custom','Pane','TabItem' -or $c.Name -eq 'Pulse'){
             if($app -eq 'Notepad' -and $kind -notin 'Document','Edit'){continue}
             $patterns=$e.GetSupportedPatterns().ProgrammaticName -join ' '
             $patterns=$patterns -replace 'PatternIdentifiers.Pattern',''

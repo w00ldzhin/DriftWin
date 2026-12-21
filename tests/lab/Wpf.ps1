@@ -34,7 +34,11 @@ public static class LabWpf {
         var win=new Window { Width=535,Height=420,Title="DriftWpf",Left=240,Top=220,WindowStartupLocation=WindowStartupLocation.Manual };
         var stack=new StackPanel {Margin=new Thickness(25)};
         var btn=new Button {Content="Pulse",Height=54};
-        btn.Click+=delegate { clicked++; };
+        btn.Click+=delegate {
+            clicked++;
+            btn.Content="Pulse   /   "+clicked;
+            btn.Background=(clicked%2==1) ? System.Windows.Media.Brushes.Aquamarine : System.Windows.Media.Brushes.LightSkyBlue;
+        };
         var txt=new TextBox { Height=220, AcceptsReturn=true, FontSize=18, VerticalScrollBarVisibility=ScrollBarVisibility.Visible };
         for(int i=1;i<=70;i++) txt.AppendText("Drift sample line "+i+" for selection\r\n");
         txt.Select(0,0);
