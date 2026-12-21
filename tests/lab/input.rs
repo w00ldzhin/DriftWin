@@ -1,14 +1,22 @@
 use crate::source::Source;
+#[path = "wpf.rs"]
+mod wpf;
+#[allow(dead_code)]
+mod legacy {
+    include!("legacy.rs");
+}
 use driftwin::Point;
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
+use std::{sync::atomic::AtomicUsize, time::Instant};
 use windows::Win32::UI::Accessibility::UIA_ButtonControlTypeId as BUTTON;
 use windows::Win32::UI::Accessibility::UIA_DocumentControlTypeId as DOCUMENT;
 use windows::Win32::UI::Accessibility::UIA_EditControlTypeId as EDIT;
 use windows::Win32::UI::Accessibility::UIA_ListItemControlTypeId as LISTITEM;
+use windows::Win32::UI::Accessibility::UIA_MenuItemControlTypeId as MENUITEM;
 use windows::Win32::UI::Accessibility::UIA_TextControlTypeId as TEXT;
 use windows::Win32::{
     Foundation::{HWND as Handle, POINT as Position, RECT},
@@ -16,12 +24,51 @@ use windows::Win32::{
     UI::Accessibility::*,
 };
 use windows::core::Result;
+use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
+use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::{
     Foundation::*,
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
 
 type Pos = (i32, i32);
+fn keep_focus(managed: bool, same: Option<bool>) -> bool {
+    managed && same.unwrap_or(true)
+}
+fn native_route(class: &str, path: &str) -> bool {
+    class == "Chrome_WidgetWin_1"
+        && path.rsplit('\\').next().is_some_and(|s| {
+            s.eq_ignore_ascii_case("chrome.exe") || s.eq_ignore_ascii_case("code.exe")
+        })
+}
+fn chromium(h: HWND) -> bool {
+    unsafe {
+        let mut class = [0; 64];
+        let n = GetClassNameW(h, class.as_mut_ptr(), 64);
+        let class = String::from_utf16_lossy(&class[..n as usize]);
+        if class != "Chrome_WidgetWin_1" {
+            return false;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, &mut pid);
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return false;
+        }
+        let mut path = [0; 1024];
+        let mut len = path.len() as u32;
+        let ok = QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut len);
+        CloseHandle(process);
+        ok != 0 && native_route(&class, &String::from_utf16_lossy(&path[..len as usize]))
+    }
+}
+fn admit(msg: u32, queued: usize) -> bool {
+    match msg {
+        WM_MOUSEMOVE => queued < 4,
+        WM_LBUTTONUP => queued < 32,
+        _ => queued < 31,
+    }
+}
 fn drag_motion(keys: WPARAM) -> bool {
     const MK_LBUTTON: usize = 1;
     keys & MK_LBUTTON != 0
@@ -41,6 +88,7 @@ pub fn unpack(l: LPARAM) -> POINT {
 }
 #[derive(Clone, Copy)]
 struct Event {
+    at: Instant,
     window: usize,
     pid: u32,
     p: Pos,
@@ -52,6 +100,7 @@ struct Active {
     start: Pos,
     element: IUIAutomationElement,
     range: Option<(IUIAutomationTextPattern, IUIAutomationTextRange)>,
+    mapping: Option<wpf::Mapping>,
     thumb: Option<Thumb>,
 }
 fn scroll_value(min: f64, max: f64, initial: f64, travel: i32, dy: i32) -> Option<f64> {
@@ -152,7 +201,7 @@ fn hit(uia: &IUIAutomation, event: Event) -> Result<Option<IUIAutomationElement>
             }
             let kind = el.CachedControlType()?;
             if kind != UIA_ScrollBarControlTypeId
-                && !matches!(kind, BUTTON | LISTITEM | EDIT | DOCUMENT)
+                && !matches!(kind, BUTTON | MENUITEM | LISTITEM | EDIT | DOCUMENT)
                 && !(kind == TEXT && el.CurrentClassName()? == "TermControl")
             {
                 continue;
@@ -182,7 +231,10 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
     };
     unsafe {
         let mut pid = 0;
-        if GetWindowThreadProcessId(ev.window as HWND, &mut pid) == 0 || pid != ev.pid {
+        if GetWindowThreadProcessId(ev.window as HWND, &mut pid) == 0
+            || pid != ev.pid
+            || IsWindowEnabled(ev.window as HWND) == 0
+        {
             *active = None;
             return Ok(());
         }
@@ -197,7 +249,10 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                 }
             } else if let Some((text, anchor)) = &a.range {
                 if moved(a.start, ev.p) {
-                    let end = text.RangeFromPoint(pos)?;
+                    let end = match &a.mapping {
+                        Some(m) => m.resolve(text, pos)?,
+                        None => text.RangeFromPoint(pos)?,
+                    };
                     let range = anchor.Clone()?;
                     if range.CompareEndpoints(START, &end, START)? > 0 {
                         range.MoveEndpointByRange(START, &end, START)?;
@@ -213,7 +268,7 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                 && area(a.element.CurrentBoundingRectangle()?, ev.p).is_some()
             {
                 match a.element.CurrentControlType()? {
-                    BUTTON => {
+                    BUTTON | MENUITEM => {
                         a.element
                             .GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)?
                             .Invoke()?;
@@ -234,10 +289,19 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
             *active = None;
         }
         let Some(el) = hit(uia, ev)? else {
-            println!("UIA no actionable control");
+            println!("UIA miss message={}", ev.msg);
             return Ok(());
         };
         match ev.msg {
+            WM_RBUTTONUP if matches!(el.CurrentControlType()?, EDIT | DOCUMENT) => {
+                if GetForegroundWindow() == ev.window as HWND
+                    && el.CurrentHasKeyboardFocus()?.as_bool()
+                {
+                    let h = ev.window as HWND;
+                    PostMessageW(h, WM_KEYDOWN, VK_APPS as usize, 0);
+                    PostMessageW(h, WM_KEYUP, VK_APPS as usize, 0);
+                }
+            }
             WM_MOUSEWHEEL => {
                 let scroll =
                     el.GetCurrentPatternAs::<IUIAutomationScrollPattern>(UIA_ScrollPatternId)?;
@@ -257,11 +321,16 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                 } else {
                     None
                 };
+                let mut mapping = None;
                 let range = if matches!(el.CurrentControlType()?, EDIT | DOCUMENT | TEXT) {
                     let text =
                         el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)?;
                     // Focus can scroll a provider to an old caret. Resolve the visible point first.
-                    let anchor = text.RangeFromPoint(pos)?;
+                    mapping = wpf::Mapping::detect(ev.window as HWND, &el, &text);
+                    let anchor = match &mapping {
+                        Some(m) => m.resolve(&text, pos)?,
+                        None => text.RangeFromPoint(pos)?,
+                    };
                     anchor.MoveEndpointByRange(END, &anchor, START)?;
                     if !el.CurrentHasKeyboardFocus()?.as_bool() {
                         el.SetFocus()?;
@@ -275,6 +344,7 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
                     window: ev.window,
                     start: ev.p,
                     element: el,
+                    mapping,
                     range,
                     thumb,
                 });
@@ -286,6 +356,11 @@ fn dispatch(uia: &IUIAutomation, active: &mut Option<Active>, ev: Event) -> Resu
 }
 
 pub struct Mouse {
+    requested: Option<HWND>,
+    original: legacy::Mouse,
+    native_up: Option<u32>,
+    queued: Arc<AtomicUsize>,
+    coalesced: usize,
     pending_move: Arc<AtomicBool>,
     tx: SyncSender<Event>,
     drag: Option<HWND>,
@@ -296,6 +371,8 @@ pub struct Mouse {
 impl Default for Mouse {
     fn default() -> Self {
         let (tx, rx) = sync_channel::<Event>(32);
+        let queued = Arc::new(AtomicUsize::new(0));
+        let count = queued.clone();
         let pending_move = Arc::new(AtomicBool::new(false));
         let moving = pending_move.clone();
         // Keep synchronous provider calls off the canvas / precision touchpad thread.
@@ -308,10 +385,20 @@ impl Default for Mouse {
             {
                 let mut active = None;
                 while let Ok(ev) = rx.recv() {
+                    count.fetch_sub(1, Ordering::Relaxed);
+                    let start = Instant::now();
                     if ev.msg == WM_MOUSEMOVE {
                         moving.store(false, Ordering::Relaxed);
                     }
-                    if let Err(e) = dispatch(&uia, &mut active, ev) {
+                    let result = dispatch(&uia, &mut active, ev);
+                    let service = start.elapsed();
+                    println!(
+                        "completed wait_us={} service_us={} ok={}",
+                        start.duration_since(ev.at).as_micros(),
+                        service.as_micros(),
+                        u8::from(result.is_ok())
+                    );
+                    if let Err(e) = result {
                         println!("UIA error {:?}", e.code());
                     }
                     if ev.msg == WM_LBUTTONUP {
@@ -322,6 +409,11 @@ impl Default for Mouse {
             CoUninitialize();
         });
         Self {
+            requested: None,
+            original: legacy::Mouse::default(),
+            native_up: None,
+            queued,
+            coalesced: 0,
             pending_move,
             tx,
             drag: None,
@@ -332,7 +424,55 @@ impl Default for Mouse {
     }
 }
 impl Mouse {
+    pub fn retain_focus(&self, host: HWND, sources: &[Source]) -> bool {
+        unsafe {
+            let current = GetForegroundWindow();
+            let managed = sources.iter().any(|s| s.hwnd == current && s.valid());
+            let mut cursor = POINT::default();
+            if GetCursorPos(&mut cursor) == 0 || ScreenToClient(host, &mut cursor) == 0 {
+                return false;
+            }
+            let p = Point(cursor.x as f64, cursor.y as f64);
+            let target = sources
+                .iter()
+                .rev()
+                .find(|s| s.projection.is_some_and(|r| r.hit(p).is_some()));
+            keep_focus(
+                managed,
+                if cursor.y < crate::BAR {
+                    None
+                } else {
+                    target.map(|s| s.hwnd == current)
+                },
+            )
+        }
+    }
+    pub fn verify_focus(&mut self) {
+        if let Some(h) = self.requested.take() {
+            unsafe {
+                let mut gui = GUITHREADINFO {
+                    cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+                    ..Default::default()
+                };
+                let fg = GetForegroundWindow() == h;
+                let focused = fg
+                    && GetGUIThreadInfo(0, &mut gui) != 0
+                    && !gui.hwndFocus.is_null()
+                    && GetAncestor(gui.hwndFocus, GA_ROOT) == h;
+                println!("focus foreground={fg} child={focused}");
+            }
+        }
+    }
+    pub fn summary(&self) {
+        println!(
+            "queue remaining={} motion_coalesced={}",
+            self.queued.load(Ordering::Relaxed),
+            self.coalesced
+        );
+    }
     pub fn cancel(&mut self, host: HWND) {
+        self.native_up = None;
+        self.original.cancel(host);
         self.drag = None;
         self.pan = None;
         unsafe {
@@ -342,17 +482,45 @@ impl Mouse {
         }
     }
     pub fn route(&mut self, host: HWND, sources: &[Source], p: Point, msg: u32, keys: WPARAM) {
+        if msg == WM_LBUTTONDOWN {
+            self.requested = sources
+                .iter()
+                .rev()
+                .find(|s| s.valid() && s.projection.is_some_and(|r| r.hit(p).is_some()))
+                .map(|s| s.hwnd);
+        }
+        let native = self.native_up.is_some()
+            || (self.drag.is_none()
+                && msg != WM_MOUSEMOVE
+                && sources
+                    .iter()
+                    .rev()
+                    .find(|s| s.valid() && s.projection.is_some_and(|r| r.hit(p).is_some()))
+                    .is_some_and(|s| chromium(s.hwnd)));
+        if native {
+            if self.native_up.is_none() {
+                self.native_up = match msg {
+                    WM_LBUTTONDOWN => Some(WM_LBUTTONUP),
+                    WM_RBUTTONDOWN => Some(WM_RBUTTONUP),
+                    _ => None,
+                };
+            }
+            self.original.route(host, sources, p, msg, keys);
+            self.focus_failures += std::mem::take(&mut self.original.focus_failures);
+            self.post_failures += std::mem::take(&mut self.original.post_failures);
+            if self.native_up == Some(msg) {
+                self.native_up = None
+            }
+            return;
+        }
         if !matches!(
             msg,
-            WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE | WM_MOUSEWHEEL
+            WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE | WM_MOUSEWHEEL | WM_RBUTTONUP
         ) {
             return;
         }
         let dragging = matches!(msg, WM_MOUSEMOVE | WM_LBUTTONUP);
         if msg == WM_MOUSEMOVE && !drag_motion(keys) {
-            if self.drag.is_some() {
-                println!("Skipped hover during capture");
-            }
             return;
         }
         if dragging && self.drag.is_none() {
@@ -370,9 +538,17 @@ impl Mouse {
         }
         let Some(s) = s else { return };
         let Some(pos) = s.screen(p) else { return };
+        if !admit(msg, self.queued.load(Ordering::Relaxed)) {
+            if msg == WM_MOUSEMOVE {
+                self.coalesced += 1
+            } else {
+                self.post_failures += 1
+            }
+            return;
+        }
         unsafe {
             if msg == WM_LBUTTONDOWN {
-                if s.child(pos).is_none() {
+                if IsWindowEnabled(s.hwnd) == 0 || s.child(pos).is_none() {
                     return;
                 }
                 if GetForegroundWindow() != s.hwnd && SetForegroundWindow(s.hwnd) == 0 {
@@ -385,6 +561,7 @@ impl Mouse {
             GetWindowThreadProcessId(s.hwnd, &mut pid);
             // Bound the queue. Lost commands are reported; discard motion under load.
             let event = Event {
+                at: Instant::now(),
                 window: s.hwnd as usize,
                 pid,
                 p: (pos.x, pos.y),
@@ -392,9 +569,12 @@ impl Mouse {
                 delta: (keys >> 16) as i16,
             };
             if msg == WM_MOUSEMOVE && self.pending_move.swap(true, Ordering::Relaxed) {
+                self.coalesced += 1;
                 return;
             }
+            self.queued.fetch_add(1, Ordering::Relaxed);
             if self.tx.try_send(event).is_err() {
+                self.queued.fetch_sub(1, Ordering::Relaxed);
                 if msg == WM_MOUSEMOVE {
                     self.pending_move.store(false, Ordering::Relaxed);
                     return;
@@ -407,6 +587,29 @@ impl Mouse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keep_keyboard_only_for_same_source_or_canvas_controls() {
+        assert!(keep_focus(true, Some(true)));
+        assert!(keep_focus(true, None));
+        assert!(!keep_focus(true, Some(false)));
+        assert!(!keep_focus(false, None));
+    }
+    #[test]
+    fn reserve_release_and_limit_motion_backlog() {
+        assert!(admit(WM_LBUTTONUP, 31));
+        assert!(!admit(WM_LBUTTONDOWN, 31));
+        assert!(!admit(WM_MOUSEWHEEL, 31));
+        assert!(!admit(WM_MOUSEMOVE, 4));
+        assert!(admit(WM_MOUSEMOVE, 1));
+        assert!(admit(WM_LBUTTONDOWN, 30));
+    }
+    #[test]
+    fn native_route_requires_chromium_widget_and_known_image() {
+        assert!(native_route("Chrome_WidgetWin_1", "C:\\Apps\\chrome.exe"));
+        assert!(native_route("Chrome_WidgetWin_1", "D:\\Code.exe"));
+        assert!(!native_route("Chrome_WidgetWin_1", "other.exe"));
+        assert!(!native_route("Other", "chrome.exe"));
+    }
     #[test]
     fn thumb_uses_track_without_arrows_and_clamps_both_ends() {
         assert_eq!(scroll_value(10., 110., 30., 160, 80), Some(80.));
