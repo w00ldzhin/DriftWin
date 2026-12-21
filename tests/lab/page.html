@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>DriftLab 0 0 0 0 0 0 0</title>
+<style>
+html,body{margin:0;padding:0}
+*{box-sizing:border-box}
+#pulse{position:absolute;left:40px;top:20px;width:160px;height:40px}
+#sample{position:absolute;left:40px;top:90px;width:350px;height:130px}
+#drag{position:absolute;left:40px;top:250px;width:90px;height:60px;background:#8ab}
+#drop{position:absolute;left:210px;top:250px;width:100px;height:60px;background:#b88}
+</style>
+</head>
+<body>
+<button id="pulse">Pulse</button>
+<textarea id="sample" aria-label="Sample"></textarea>
+<div id="drag" draggable="true">Grab</div>
+<div id="drop">Drop here</div>
+<script>
+const btn=document.getElementById('pulse'),ta=document.getElementById('sample');
+const drag=document.getElementById('drag'),drop=document.getElementById('drop');
+let clicks=0,ctx=0,dragstart=0,dropped=0;
+ta.value=Array.from({length:40},(_,i)=>'line '+(i+1)+' alpha '+String(i).padStart(3,'0')).join('\n');
+function update(){
+  document.title='DriftLab '+clicks+' '+(document.activeElement===ta?1:0)+' '+(ta.selectionEnd-ta.selectionStart)+' '+Math.trunc(ta.scrollTop)+' '+ctx+' '+dragstart+' '+dropped;
+}
+btn.addEventListener('click',()=>{clicks++;update()});
+btn.addEventListener('contextmenu',e=>{e.preventDefault();ctx++;update()});
+document.addEventListener('selectionchange',update);
+ta.addEventListener('focus',update);
+ta.addEventListener('blur',update);
+ta.addEventListener('scroll',update);
+drag.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','DriftLab');dragstart++;update()});
+drop.addEventListener('dragover',e=>e.preventDefault());
+drop.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')==='DriftLab')dropped++;update()});
+update();
+</script>
+</body>
+</html>
