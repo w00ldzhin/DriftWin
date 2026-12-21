@@ -242,6 +242,9 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -
     unsafe {
         if msg == WM_DESTROY {
             STATE.with_borrow_mut(|app| {
+                if app.pad.measure {
+                    println!("two_contact_starts={} anchor_mismatches={} adjacent_pairs={} cursor_changes={}",app.pad.starts,app.pad.offset_starts,app.pad.pairs,app.pad.changes);
+                }
                 println!("ptp_frames={} read_errors={} mouse_within_50ms={} scale={:.3} focus_denials={} post_errors={} dwm_errors={}",app.pad.frames,app.pad.errors,app.simultaneous,app.camera.scale(),app.mouse.focus_failures,app.mouse.post_failures,app.errors);
                 app.mouse.cancel(h);
                 app.sources.clear();
@@ -306,7 +309,9 @@ fn main() {
             app.pad.register(h);
             let mut bench = false;
             for arg in std::env::args().skip(1) {
-                if arg == "--bench" {
+                if arg == "--measure" {
+                    app.pad.measure = true;
+                } else if arg == "--bench" {
                     bench = true
                 } else if let Ok(id) = arg.parse::<usize>() {
                     app.add(h, id as HWND)

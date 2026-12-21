@@ -4,7 +4,10 @@ use windows_sys::{
         Foundation::*,
         Graphics::Gdi::ScreenToClient,
         System::LibraryLoader::*,
-        UI::{Input::Pointer::*, WindowsAndMessaging::PT_TOUCHPAD},
+        UI::{
+            Input::Pointer::*,
+            WindowsAndMessaging::{GetCursorPos, PT_TOUCHPAD},
+        },
     },
     core::{s, w},
 };
@@ -20,6 +23,12 @@ pub struct Touchpad {
     pub frames: u64,
     pub errors: u64,
     pub status: String,
+    pub measure: bool,
+    pub pairs: u64,
+    pub changes: u64,
+    pub starts: u64,
+    pub offset_starts: u64,
+    cursor: Option<(i32, i32)>,
 }
 impl Touchpad {
     pub fn register(&mut self, hwnd: HWND) {
@@ -78,7 +87,23 @@ impl Touchpad {
                 })
             {
                 self.gesture = Gesture::default();
+                self.cursor = None;
                 return true;
+            }
+            if self.measure {
+                let mut pos = POINT::default();
+                if GetCursorPos(&mut pos) != 0 {
+                    let current = (pos.x, pos.y);
+                    if let Some(previous) = self.cursor.replace(current) {
+                        self.pairs += 1;
+                        self.changes += u64::from(previous != current);
+                    } else {
+                        self.starts += 1;
+                        self.offset_starts += u64::from(
+                            current != (first.ptPixelLocation.x, first.ptPixelLocation.y),
+                        );
+                    }
+                }
             }
             let point = |p: POINT| Point(p.x as f64, p.y as f64);
             self.gesture.update(
@@ -93,6 +118,7 @@ impl Touchpad {
         }
     }
     pub fn reset(&mut self) {
+        self.cursor = None;
         self.last = None;
         self.gesture = Gesture::default();
     }
