@@ -35,6 +35,7 @@ sealed class Gate:Form {
     readonly bool child=Program.Child;
     readonly Stopwatch clock=Stopwatch.StartNew();
     readonly Pad pad=new Pad();
+    RangeProbe probe;
     readonly Timer timer=new Timer();
     readonly Rectangle hole=new Rectangle(460,105,390,275);
     readonly Rectangle left=new Rectangle(30,105,390,275);
@@ -45,7 +46,7 @@ sealed class Gate:Form {
     string last="";
     public Gate(string[] args){
         mode=args[0];
-        seconds=mode=="check"?4:85;
+        seconds=mode=="check"?4:mode=="range"?55:85;
         var wa=Screen.PrimaryScreen.WorkingArea;
         StartPosition=FormStartPosition.Manual;
         FormBorderStyle=FormBorderStyle.None;
@@ -54,7 +55,7 @@ sealed class Gate:Form {
         Text=child?"DriftWin native receiver":"DriftWin PTP gate";
         TopMost=!child;
         if(!child){
-            var region=new Region(ClientRectangle);region.Exclude(hole);Region=region;
+            SetOpen(true);
             var info=new ProcessStartInfo(Application.ExecutablePath,mode+" "+args[1]+" "+Process.GetCurrentProcess().Id);
             info.UseShellExecute=false;
             peer=Process.Start(info);
@@ -65,16 +66,27 @@ sealed class Gate:Form {
         timer.Interval=100;
         timer.Tick+=Tick;
     }
+    void SetOpen(bool open){
+        var region=new Region(ClientRectangle);
+        if(open)region.Exclude(hole);
+        Region=region;
+    }
     protected override void OnShown(EventArgs e){
         base.OnShown(e);
         bool capable=!child || mode=="both";
         if(capable && !Pad.RegisterTouchpadCapableWindow(Handle,true))throw new Exception("PTP registration");
         if(!child && !Program.RegisterHotKey(Handle,1,0x4003,0x51))throw new Exception("Hotkey unavailable");
+        if(!child && mode=="range"){
+            probe=new RangeProbe{SetOpen=SetOpen};
+            probe.Start(Handle);
+            pad.Sample=delegate{probe.Open(true);};
+        }
         Program.Log("ready capable="+capable);
         ready=true;
         timer.Start();
     }
     void Tick(object sender,EventArgs e){
+        if(probe!=null)probe.Tick();
         if(peer.HasExited || clock.Elapsed.TotalSeconds>=seconds+(child?3:0)){Close();return;}
         if(!child){
             int pid;
@@ -89,6 +101,10 @@ sealed class Gate:Form {
     protected override void WndProc(ref Message m){
         if(m.Msg==0x312){Close();return;}
         if(ready){
+            if(probe!=null && (m.Msg==0xff || m.Msg==0x239 || m.Msg==0x23a || m.Msg==0x201)){
+                var location=PointToClient(Cursor.Position);
+                probe.Receive(m.Msg,left.Contains(location)?1:hole.Contains(location)?2:0);
+            }
             if(m.Msg==0x200)moves++;
             if(m.Msg==0x201){
                 clicks++;
@@ -108,6 +124,7 @@ sealed class Gate:Form {
         if(!child)Program.UnregisterHotKey(Handle,1);
         pad.End("closed");
         Program.Log(pad.Summary());
+        if(probe!=null)Program.Log(probe.Summary());
         if(!child)Program.Log("A="+hostTicks+" B="+peerTicks);
         Program.Log(String.Format("mouse moves={0} down={1} wheel={2} hwheel={3} verifiedTicks={4}",moves,clicks,wheel,hWheel,activeTicks));
         base.OnFormClosed(e);
@@ -127,7 +144,8 @@ sealed class Gate:Form {
             g.DrawString("Колесо V/H  "+wheel+" / "+hWheel+"     Жесты  "+pad.Ended,f,Brushes.White,x,295);
             if(!child){
                 g.DrawString("DriftWin   /   1.4    •    Тачпад и мышь",b,Brushes.White,30,18);
-                g.DrawString("1. Синяя область     2. Зелёная     3. Начните жест слева, одновременно ведите мышь вправо",f,Brushes.White,30,61);
+                g.DrawString(mode=="range"?"Сначала сдвиг слева. Затем сдвиг и pinch справа. При касании зелёная область может мигнуть.":"1. Синяя область     2. Зелёная     3. Начните жест слева, одновременно ведите мышь вправо",f,Brushes.White,30,61);
+                if(probe!=null && probe.Closed)g.FillRectangle(Brushes.Teal,hole);
                 g.DrawString("Ctrl + Alt + Q     •     "+Math.Max(0,seconds-(int)clock.Elapsed.TotalSeconds)+" с",f,Brushes.White,635,28);
                 g.DrawString(last,f,Brushes.White,30,408);
             }

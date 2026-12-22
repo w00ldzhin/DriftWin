@@ -1,4 +1,4 @@
-param([ValidateSet("check","gate","both")][string]$Mode="check")
+param([ValidateSet("check","gate","both","range")][string]$Mode="check")
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path (Split-Path $PSScriptRoot))
 $tag='trial-'+[guid]::NewGuid().ToString('N').Substring(0,8)
