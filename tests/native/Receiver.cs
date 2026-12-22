@@ -5,6 +5,7 @@ using System.Windows.Forms;
 
 // The observer is local to these two disposable processes. It never forwards input.
 sealed class Receiver:Form,IMessageFilter {
+    Form probe;
     const string FormatId="DriftWin.Lab.Internal";
     sealed class Results {
         public int move,hover,down,up,hold,focus,chars,selection,caret,slide,menu,command,scroll,hscroll,overlap,drag,drop,capture,loss;
@@ -101,6 +102,14 @@ sealed class Receiver:Form,IMessageFilter {
         SizeChanged+=delegate{if(started)resizes++;};
         timer.Interval=100;
         timer.Tick+=delegate{
+            if(args[0]=="switch" && probe==null && Native.GetForegroundWindow()==Handle &&
+               System.IO.File.Exists(System.IO.Path.Combine(Program.Folder,"focus.request"))){
+                probe=new Form{AutoScaleMode=AutoScaleMode.None,StartPosition=FormStartPosition.Manual,
+                    FormBorderStyle=FormBorderStyle.None,Bounds=new Rectangle(wa.Left+10,wa.Top+10,240,160),
+                    Text="DriftWin focus control"};
+                probe.Show();
+                Program.Log("focusProbe="+(Native.GetForegroundWindow()==probe.Handle));
+            }
             CheckScroll();
             if(parent.HasExited || clock.Elapsed.TotalSeconds>165){Close();return;}
         };
@@ -146,6 +155,7 @@ sealed class Receiver:Form,IMessageFilter {
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         timer.Stop();Application.RemoveMessageFilter(this);
+        if(probe!=null)probe.Dispose();
         started=false;
         Bounds=initial;
         Program.Log("row="+index+" "+R);

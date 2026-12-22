@@ -31,5 +31,8 @@ static class Tests {
         Check(!Follow.PinCapture(-1,1,true,false));
         Check(!Follow.PinCapture(2,2,true,true));
         Check(!Follow.PinCapture(2,1,true,true));
+        Check(!Follow.ExitOnSwitch(false,false));
+        Check(!Follow.ExitOnSwitch(true,true));
+        Check(Follow.ExitOnSwitch(true,false));
     }
 }

@@ -1,4 +1,4 @@
-param([ValidateSet("sweep","crash","motion","verify","abort","split")][string]$Mode="sweep")
+param([ValidateSet("sweep","crash","motion","verify","abort","split","switch")][string]$Mode="sweep")
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path (Split-Path $PSScriptRoot))
 $tag='trial-'+[guid]::NewGuid().ToString('N').Substring(0,8)
@@ -43,7 +43,9 @@ foreach($name in 'host','source','sink'){
     $lines | Where-Object {$_ -notmatch '^row=\d move=0 enter=0 down=0' -or $_ -match 'drop=[1-9]'}
     if($lines -match '^error='){$failed=$true}
     if($name -ne 'host' -and @($lines -match 'restored=True resizes=0').Count -ne 4){$failed=$true}
-    if($name -eq 'host' -and !$interactive -and (!($lines -match 'moves=[1-9]') -or !($lines -match 'pixels=[1-9]') -or $lines -match '^sample=\d+ mask=(?!255 )|misses=[1-9]|drift=[1-9]|errors=[1-9]')){$failed=$true}
+    if($name -eq 'host' -and $Mode -eq 'switch'){
+        if(!($lines -match '^switch foreground=True away=True covered=True closed=True') -or !($lines -match '^exitOutside=True')){$failed=$true}
+    }elseif($name -eq 'host' -and !$interactive -and (!($lines -match 'moves=[1-9]') -or !($lines -match 'pixels=[1-9]') -or $lines -match '^sample=\d+ mask=(?!255 )|misses=[1-9]|drift=[1-9]|errors=[1-9]')){$failed=$true}
     if($name -eq 'host' -and !$abrupt -and (@($lines -match '^beforeCloseRestored=True').Count -ne 8 -or $lines -match 'drift=[1-9]|errors=[1-9]')){$failed=$true}
     if($name -ne 'host' -and $abrupt -and @($lines -match 'parentGone=True').Count -ne 4){$failed=$true}
 }

@@ -36,7 +36,7 @@ static class Program {
                 }
                 Application.Run();
             }else if(args[0]=="motion" || args[0]=="sweep" || args[0]=="crash" ||
-                     args[0]=="split" || args[0]=="verify" || args[0]=="abort"){
+                     args[0]=="split" || args[0]=="verify" || args[0]=="abort" || args[0]=="switch"){
                 Application.Run(new Motion(args));
             }else{
                 if(Child)Role="receiver";

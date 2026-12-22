@@ -39,11 +39,11 @@ sealed class Motion:Form {
         readonly string name;
         public IntPtr[] Thumbs=new IntPtr[4];
         public Rectangle[] Boxes=new Rectangle[4];
-        public Source(string id,bool sink){
+        public Source(string id,bool sink,bool focusProbe){
             name=sink?"sink":"source";
             State=new Snapshot(id+name,true);
             Size=Receiver.Dimensions(sink);
-            var info=new ProcessStartInfo(Application.ExecutablePath,"motion "+id+" "+name+" "+System.Diagnostics.Process.GetCurrentProcess().Id);
+            var info=new ProcessStartInfo(Application.ExecutablePath,(focusProbe?"switch ":"motion ")+id+" "+name+" "+System.Diagnostics.Process.GetCurrentProcess().Id);
             info.UseShellExecute=false;
             Process=System.Diagnostics.Process.Start(info);
         }
@@ -76,8 +76,8 @@ sealed class Motion:Form {
     readonly int[] colors=new int[8];
     int start;
     public Motion(string[] args){
-        split=args[0]=="split" || args[0]=="verify" || args[0]=="abort";
-        mode=!split?args[0]:args[0]=="split"?"motion":args[0]=="abort"?"crash":"sweep";
+        split=args[0]=="split" || args[0]=="verify" || args[0]=="abort" || args[0]=="switch";
+        mode=args[0]=="split"?"motion":args[0]=="abort"?"crash":args[0]=="verify"?"sweep":args[0];
         token=args[1];
         seconds=mode=="motion"?145:4;
         AutoScaleMode=AutoScaleMode.None;
@@ -105,7 +105,7 @@ sealed class Motion:Form {
             if(!Native.SetLayeredWindowAttributes(display.Handle,0,255,2))throw new Exception("Display opacity");
             display.Show(this);
         }
-        sources=new[]{new Source(token,false),new Source(token,true)};
+        sources=new[]{new Source(token,false,mode=="switch"),new Source(token,true,mode=="switch")};
         timer.Start();
     }
     void LayoutViews(){
@@ -156,7 +156,7 @@ sealed class Motion:Form {
         lastSource=lastRow=-1;
     }
     void Track(Point mouse,bool force){
-        if(!ready || busy || done || (!force && lastMouse==mouse))return;
+        if(!ready || busy || done || (mode=="motion" && !AcceptForeground()) || (!force && lastMouse==mouse))return;
         busy=true;
         try{
             int i,j;lastMouse=mouse;
@@ -218,6 +218,73 @@ sealed class Motion:Form {
         }finally{Native.ReleaseDC(IntPtr.Zero,dc);}
         Program.Log("sample="+pixelChecks+" mask="+mask+" active="+lastSource+","+lastRow);
     }
+    bool wasActive,leaving;
+    bool AcceptForeground(){
+        if(leaving)return false;
+        var h=Native.GetForegroundWindow();
+        bool ours=h==Handle || h==ScreenLayer.Handle;
+        if(!ours && h!=IntPtr.Zero){
+            var root=Native.GetAncestor(h,3); // GA_ROOTOWNER includes owned popup windows
+            foreach(var s in sources)
+                if(Array.IndexOf(s.Handles,root)>=0 && Native.Owned(root,s.Process.Id))ours=true;
+        }
+        if(Follow.ExitOnSwitch(wasActive,ours)){
+            leaving=true;Region=null;
+            Program.Log("exitOutside=True");
+            BeginInvoke(new Action(Close));
+        }
+        wasActive|=ours;
+        return ours;
+    }
+    // Deliberately expose only a disposable form, never a user's window.
+    Form cover;
+    Source controller;
+    IntPtr coverHandle;
+    bool away,checkedSwitch;
+    void CheckSwitch(int ms){
+        if(ms<500 || checkedSwitch)return;
+        var r=sources[0].Boxes[2];
+        var p=PointToScreen(new Point(r.Left+60,r.Top+40));
+        if(controller==null && cover==null){
+            if(!AcceptForeground())return;
+            Track(p,true);
+            var active=Native.GetForegroundWindow();
+            foreach(var s in sources)if(Array.IndexOf(s.Handles,active)>=0 && Native.Owned(active,s.Process.Id)){
+                controller=s;
+                System.IO.File.WriteAllText(System.IO.Path.Combine(Program.Folder,"focus.request"),"");
+                return;
+            }
+            cover=new Form{StartPosition=FormStartPosition.Manual,FormBorderStyle=FormBorderStyle.None,
+                Bounds=new Rectangle(Left+10,Top+10,96,96),Text="DriftWin focus control"};
+            cover.Show();cover.Activate();
+            coverHandle=cover.Handle;
+            return;
+        }
+        if(ms<950)return;
+        if(controller!=null && coverHandle==IntPtr.Zero){
+            var active=Native.GetForegroundWindow();
+            if(Native.Owned(active,controller.Process.Id) && Array.IndexOf(controller.Handles,active)<0 &&
+               Native.Find(controller.Process.Id,Native.Rect(active).Size,"DriftWin focus control")==active)
+                coverHandle=active;
+        }
+        if(coverHandle==IntPtr.Zero || (controller!=null && !Native.Owned(coverHandle,controller.Process.Id)))return;
+        if(ms<1350){
+            if(Native.Rect(coverHandle).Left!=p.X-48){
+                Track(p,true);
+                away=Native.GetForegroundWindow()==coverHandle &&
+                    Native.GetAncestor(Program.WindowFromPoint(p),2)==sources[0].Handles[2];
+                Native.SetWindowPos(coverHandle,IntPtr.Zero,p.X-48,p.Y-48,0,0,0x15);
+            }
+            return;
+        }
+        checkedSwitch=true;
+        bool front=Native.GetForegroundWindow()==coverHandle;
+        bool covered=Native.GetAncestor(Program.WindowFromPoint(p),2)==coverHandle;
+        int before=misses;
+        Track(p,true);
+        Program.Log("switch foreground="+front+" away="+away+" covered="+covered+" closed="+(misses>before && Region==null));
+        AcceptForeground();
+    }
     void Tick(object sender,EventArgs e){
         if(done)return;
         if(!ready){
@@ -236,6 +303,7 @@ sealed class Motion:Form {
             Close();return;
         }
         if(steps++%20==0)ScreenLayer.Invalidate(new Rectangle(0,0,Width,64));
+        if(mode=="switch"){CheckSwitch(ms);return;}
         if(mode=="motion"){Track(Cursor.Position,false);return;}
         if(ms<500)return;
         if(steps%12==0)CheckPixels();
@@ -274,6 +342,7 @@ sealed class Motion:Form {
     }
     protected override void OnFormClosed(FormClosedEventArgs e){
         done=true;timer.Stop();Program.UnregisterHotKey(Handle,1);
+        if(cover!=null)cover.Dispose();
         pad.End("closed");Program.Log(pad.Summary());Program.Log(range.Summary());
         if(split)Program.Log("capturePins="+pins+" refreshes="+refreshes);
         Program.Log(String.Format("moves={0} withPad={1} frames={2} opened={3} misses={4} blocked={5} intercepted={6} drift={7} errors={8} pixels={9} updateUs={10} cpuMs={11} elapsedMs={12}",
