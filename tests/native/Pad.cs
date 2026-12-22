@@ -36,7 +36,7 @@ sealed class Pad {
     uint? last;
     readonly Touch[] points=new Touch[16];
     Gesture g;
-    public int Down,Updates,Up,Lost,ReadErrors,Two,Ended;
+    public int Down,Updates,Up,Lost,ReadErrors,TypeErrors,Two,Ended;
     public Action<string> Report;
     public Action<Point,Point,Point> Sample;
     public Action Reset;
@@ -52,7 +52,8 @@ sealed class Pad {
         if(msg==0x24C){Lost++;End("capture");last=null;return false;}
         if(msg<0x245 || msg>0x247)return false;
         uint id=(uint)(m.WParam.ToInt64()&65535),kind;
-        if(!GetPointerType(id,out kind) || kind!=5)return false;
+        if(!GetPointerType(id,out kind)){TypeErrors++;return false;}
+        if(kind!=5)return false;
         if(msg==0x246)Down++;else if(msg==0x247)Up++;else Updates++;
         uint n=(uint)points.Length;
         if(!GetPointerFrameTouchpadInfo(id,ref n,points)||n==0||n>points.Length){ReadErrors++;End("error");return true;}
@@ -71,6 +72,6 @@ sealed class Pad {
         return true;
     }
     public string Summary(){
-        return String.Format("pad down={0} updates={1} up={2} two={3} ended={4} lost={5} errors={6}",Down,Updates,Up,Two,Ended,Lost,ReadErrors);
+        return String.Format("pad down={0} updates={1} up={2} two={3} ended={4} lost={5} errors={6} typeErrors={7}",Down,Updates,Up,Two,Ended,Lost,ReadErrors,TypeErrors);
     }
 }

@@ -11,5 +11,14 @@ static class Tests {
         Check(g.Frames==3 && g.Pan==20 && g.Span==0 && g.Crossed);
         g.Step(-10,20,110,20,2);
         Check(g.Span==20 && g.Pan==20);
+        double[] zoom={0.25,0.5,1.0,1.5};
+        int[] next={176,92,50,36};
+        int[] errors={-44,-20,-8,-4};
+        for(int i=0;i<4;i++){
+            int prior=Follow.Left(330,300,0,zoom[i]);
+            int moved=Follow.Left(342,300,8,zoom[i]);
+            Check(342-moved==next[i] && moved-prior==errors[i]);
+        }
+        Check(Follow.Left(299,300,0,2)==300);
     }
 }

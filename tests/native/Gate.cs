@@ -59,7 +59,7 @@ sealed class Gate:Form {
             info.UseShellExecute=false;
             peer=Process.Start(info);
         }else peer=Process.GetProcessById(int.Parse(args[2]));
-        pad.Report=delegate(string s){Program.Log(s);last=s;};
+        pad.Report=delegate(string s){Program.Log(s+" tick="+(uint)Environment.TickCount);last=s;};
         pad.Reset=delegate{};
         pad.Sample=delegate{};
         timer.Interval=100;
@@ -90,7 +90,10 @@ sealed class Gate:Form {
         if(m.Msg==0x312){Close();return;}
         if(ready){
             if(m.Msg==0x200)moves++;
-            if(m.Msg==0x201)clicks++;
+            if(m.Msg==0x201){
+                clicks++;
+                Program.Log("click tick="+(uint)Environment.TickCount+" two="+pad.Two+" v="+wheel+" h="+hWheel);
+            }
             if(m.Msg==0x20A)wheel++;
             if(m.Msg==0x20E)hWheel++;
             if(m.Msg>=0x245 && m.Msg<=0x24C){
