@@ -20,5 +20,10 @@ static class Tests {
             Check(342-moved==next[i] && moved-prior==errors[i]);
         }
         Check(Follow.Left(299,300,0,2)==300);
+        var stats=new Stats();
+        Check(stats.ToString()=="n=0,p50=0,p95=0,max=0");
+        for(int i=20;i>=1;i--)stats.Add(i);
+        Check(stats.ToString()=="n=20,p50=10,p95=19,max=20");
+        Check(Marshal.SizeOf(typeof(Native.Thumb))==48);
     }
 }

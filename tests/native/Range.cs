@@ -16,9 +16,11 @@ sealed class RangeProbe {
     public Action<bool> SetOpen;
     public void Start(IntPtr h){
         var dev=new Device{page=0x0d,usage=5,flags=0x100,target=h};
+        var devices=SetMouse ? new[]{dev,new Device{page=1,usage=2,flags=0x100,target=h}}:new[]{dev};
         Program.Log("range="+RegisterPointerDeviceNotifications(h,true)+" raw="+
-            RegisterRawInputDevices(new[]{dev},1,Marshal.SizeOf(dev)));
+            RegisterRawInputDevices(devices,(uint)devices.Length,Marshal.SizeOf(dev)));
     }
+    public bool SetMouse;
     public void Receive(int msg,int zone){
         if(msg==0xff){if(zone==1)RawA++;if(zone==2)RawB++;}
         if(msg==0x201 && Closed)ClicksWhileClosed++;

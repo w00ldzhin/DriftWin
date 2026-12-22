@@ -13,8 +13,9 @@ static class Program {
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h,int id);
     public static string Folder;
     public static bool Child;
+    public static string Role="host";
     public static void Log(string s){
-        File.AppendAllText(Path.Combine(Folder,Child?"receiver.log":"host.log"),s+Environment.NewLine);
+        File.AppendAllText(Path.Combine(Folder,Role+".log"),s+Environment.NewLine);
     }
     [STAThread] static int Main(string[] args){
         try {
@@ -25,7 +26,21 @@ static class Program {
             Child=args.Length==3;
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Application.EnableVisualStyles();
-            Application.Run(new Gate(args));
+            if(args.Length==4 && (args[2]=="source" || args[2]=="sink")){
+                Role=args[2];
+                int remaining=4;
+                for(int i=0;i<4;i++){
+                    var form=new Receiver(args,i);
+                    form.FormClosed+=delegate{if(--remaining==0)Application.ExitThread();};
+                    form.Show();
+                }
+                Application.Run();
+            }else if(args[0]=="motion" || args[0]=="sweep" || args[0]=="crash"){
+                Application.Run(new Motion(args));
+            }else{
+                if(Child)Role="receiver";
+                Application.Run(new Gate(args));
+            }
             return 0;
         }catch(Exception e){if(Folder!=null)Log("error="+e.GetType().Name+" "+e.Message);return 1;}
     }
