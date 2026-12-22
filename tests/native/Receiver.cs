@@ -23,7 +23,15 @@ sealed class Receiver:Form,IMessageFilter {
     readonly string logName;
     readonly Rectangle initial;
     readonly int index;
-    int unmatched,resizes,items;
+    int unmatched,resizes,items,sameRow,right,baseDown,baseDownExact,holdPad,scrollChanges,completed,cancelled;
+    int firstLine;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+    void CheckScroll(){
+        if(sink || !started || !edit.IsHandleCreated)return;
+        int line=SendMessage(edit.Handle,0xce,IntPtr.Zero,IntPtr.Zero).ToInt32(); // EM_GETFIRSTVISIBLELINE, own edit
+        if(line!=firstLine)scrollChanges++;
+        firstLine=line;
+    }
     bool started;
     public static Size Dimensions(bool sink){return new Size(sink?152:520,232);}
     public Receiver(string[] args,int slot){
@@ -47,7 +55,9 @@ sealed class Receiver:Form,IMessageFilter {
             BackColor=Color.Teal,ForeColor=Color.White,AllowDrop=true};
         drop.DragEnter+=delegate(object s,DragEventArgs e){if(e.Data.GetDataPresent(FormatId,false))e.Effect=DragDropEffects.Copy;};
         drop.DragDrop+=delegate(object s,DragEventArgs e){
-            if(e.Data.GetDataPresent(FormatId,false) && String.Equals(e.Data.GetData(FormatId,false) as string,"test")){
+            string value=e.Data.GetDataPresent(FormatId,false)?e.Data.GetData(FormatId,false) as string:null;
+            if(value=="test0" || value=="test1" || value=="test2" || value=="test3"){
+                if(value=="test"+index)sameRow++;
                 R.drop++;drop.Text="OK   "+(++items);e.Effect=DragDropEffects.Copy;
             }
         };
@@ -78,8 +88,9 @@ sealed class Receiver:Form,IMessageFilter {
             item.MouseDown+=delegate(object s,MouseEventArgs e){
                 if(e.Button!=MouseButtons.Left)return;
                 R.drag++;
-                var data=new DataObject();data.SetData(FormatId,false,"test");
-                item.DoDragDrop(data,DragDropEffects.Copy);
+                var data=new DataObject();data.SetData(FormatId,false,"test"+index);
+                if(item.DoDragDrop(data,DragDropEffects.Copy)==DragDropEffects.Copy)completed++;
+                else cancelled++;
             };
             Controls.AddRange(new Control[]{edit,track,item});
         }
@@ -90,6 +101,7 @@ sealed class Receiver:Form,IMessageFilter {
         SizeChanged+=delegate{if(started)resizes++;};
         timer.Interval=100;
         timer.Tick+=delegate{
+            CheckScroll();
             if(parent.HasExited || clock.Elapsed.TotalSeconds>165){Close();return;}
         };
     }
@@ -109,12 +121,13 @@ sealed class Receiver:Form,IMessageFilter {
         if(row!=index){unmatched++;return false;}
         var r=R;
         if(gesture)r.overlap++;
+        if(m.Msg==0x204)right++;
         if(m.Msg==0x20a){r.scroll++;return false;}
         if(m.Msg==0x20e){r.hscroll++;return false;}
         if(m.Msg!=0x200 && m.Msg!=0x201 && m.Msg!=0x202)return false;
         if(m.Msg==0x200){
             r.move++;
-            if((m.WParam.ToInt64()&1)!=0){r.hold++;if(c.Capture)r.capture++;}
+            if((m.WParam.ToInt64()&1)!=0){r.hold++;if(c.Capture)r.capture++;if(gesture)holdPad++;}
         }else if(m.Msg==0x201)r.down++;else r.up++;
         uint pos=Native.GetMessagePos();
         int x=(short)pos,y=(short)(pos>>16);
@@ -123,6 +136,9 @@ sealed class Receiver:Form,IMessageFilter {
         int ex=local.X-(x-Follow.Left(x,dest.Left,0,scale));
         int ey=local.Y-(y-Follow.Left(y,dest.Top,0,(double)dest.Height/Height));
         int error=Math.Max(Math.Abs(ex),Math.Abs(ey));
+        if(m.Msg==0x201 && scale==new double[]{.25,.5,1,1.5}[index] && dest.Height==Height*scale){
+            baseDown++;if(error==0)baseDownExact++;
+        }
         r.error.Add(error);
         if(m.Msg!=0x200)r.press.Add(error);
         r.age.Add(Math.Max(0,unchecked(Environment.TickCount-Native.GetMessageTime())));
@@ -133,6 +149,7 @@ sealed class Receiver:Form,IMessageFilter {
         started=false;
         Bounds=initial;
         Program.Log("row="+index+" "+R);
+        Program.Log("detail="+index+" baseDown="+baseDown+" exact="+baseDownExact+" right="+right+" firstLineChanges="+scrollChanges+" holdPad="+holdPad+" sameRowDrop="+sameRow+" copied="+completed+" cancelled="+cancelled);
         Program.Log("restored="+(Bounds==initial && Native.Rect(Handle)==initial)+" resizes="+resizes+" unmatched="+unmatched+
             " parentGone="+parent.HasExited+" cpuMs="+(long)Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds);
         snap.Dispose();base.OnFormClosing(e);

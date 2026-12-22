@@ -6,6 +6,20 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 static class Native {
+    [StructLayout(LayoutKind.Sequential)] public struct GuiInfo {
+        public int size,flags;
+        public IntPtr active,focus,capture,menu,move,caret;
+        public Rectangle box;
+    }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref GuiInfo info);
+    [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h,uint key,byte alpha,uint flags);
+    public static bool Captured(IntPtr h,int id){
+        int actual;
+        var thread=Program.GetWindowThreadProcessId(h,out actual);
+        var info=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
+        return actual==id && thread!=0 && GetGUIThreadInfo(thread,ref info) &&
+            info.capture!=IntPtr.Zero && GetAncestor(info.capture,2)==h;
+    }
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hwnd,IntPtr dc);
     [DllImport("gdi32.dll")] public static extern uint GetPixel(IntPtr dc,int x,int y);

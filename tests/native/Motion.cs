@@ -5,6 +5,31 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 
 sealed class Motion:Form {
+    // Keep the changing input region off the visible DWM destination.
+    sealed class Display:Form {
+        protected override CreateParams CreateParams {
+            get {
+                var p=base.CreateParams;
+                p.ExStyle|=0x80000|0x20|0x08000000; // layered, pass through, no activation
+                return p;
+            }
+        }
+        protected override bool ShowWithoutActivation {get{return true;}}
+        public Display(Rectangle area){
+            AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.None;
+            StartPosition=FormStartPosition.Manual;Bounds=area;ShowInTaskbar=false;
+            TopMost=true;DoubleBuffered=true;BackColor=Color.FromArgb(21,27,42);
+        }
+    }
+    Display display;
+    Form ScreenLayer {get{return display==null?(Form)this:display;}}
+    readonly bool split;
+    int pins,refreshes;
+    void RefreshThumb(Source s,int row){
+        var props=new Native.Thumb{dest=Native.Raw(s.Boxes[row]),flags=1|4|8|16,visible=1,opacity=255,client=1};
+        if(Native.DwmUpdateThumbnailProperties(s.Thumbs[row],ref props)!=0)errors++;
+        refreshes++;
+    }
     sealed class Source {
         public readonly Process Process;
         public readonly Snapshot State;
@@ -51,7 +76,9 @@ sealed class Motion:Form {
     readonly int[] colors=new int[8];
     int start;
     public Motion(string[] args){
-        mode=args[0];token=args[1];
+        split=args[0]=="split" || args[0]=="verify" || args[0]=="abort";
+        mode=!split?args[0]:args[0]=="split"?"motion":args[0]=="abort"?"crash":"sweep";
+        token=args[1];
         seconds=mode=="motion"?145:4;
         AutoScaleMode=AutoScaleMode.None;
         FormBorderStyle=FormBorderStyle.None;
@@ -64,13 +91,20 @@ sealed class Motion:Form {
         pad.Report=Program.Log;
         pad.Reset=delegate{gesture=false;dist=0;lastMouse=new Point(int.MinValue,int.MinValue);};
         pad.Sample=MoveCamera;
-        range.SetOpen=delegate(bool open){if(!open){Region=null;LayoutViews();}else lastMouse=new Point(int.MinValue,int.MinValue);};
+        range.SetOpen=delegate(bool open){if(!open){Region=null;RefreshRegion();}else lastMouse=new Point(int.MinValue,int.MinValue);};
     }
+    void RefreshRegion(){if(!split)LayoutViews();}
     protected override void OnShown(EventArgs e){
         base.OnShown(e);
         if(!Program.RegisterHotKey(Handle,1,0x4003,0x51))throw new Exception("Hotkey unavailable");
         if(!Pad.RegisterTouchpadCapableWindow(Handle,true))throw new Exception("PTP registration");
         range.SetMouse=true;range.Start(Handle);
+        if(split){
+            display=new Display(Bounds);
+            display.Paint+=DrawLabels;
+            if(!Native.SetLayeredWindowAttributes(display.Handle,0,255,2))throw new Exception("Display opacity");
+            display.Show(this);
+        }
         sources=new[]{new Source(token,false),new Source(token,true)};
         timer.Start();
     }
@@ -82,14 +116,13 @@ sealed class Motion:Form {
                 int w=s.Size.Width*factors[i]/100,h=s.Size.Height*factors[i]/100;
                 var r=new Rectangle((int)Math.Round(left*zoom+tx),(int)Math.Round(y*zoom+ty),Math.Max(1,(int)Math.Round(w*zoom)),Math.Max(1,(int)Math.Round(h*zoom)));
                 s.Boxes[i]=r;
-                if(s.Thumbs[i]==IntPtr.Zero && Native.DwmRegisterThumbnail(Handle,s.Handles[i],out s.Thumbs[i])!=0)throw new Exception("DWM registration");
-                var props=new Native.Thumb{dest=Native.Raw(r),flags=1|4|8|16,visible=1,opacity=255,client=1};
-                if(Native.DwmUpdateThumbnailProperties(s.Thumbs[i],ref props)!=0)errors++;
+                if(s.Thumbs[i]==IntPtr.Zero && Native.DwmRegisterThumbnail(ScreenLayer.Handle,s.Handles[i],out s.Thumbs[i])!=0)throw new Exception("DWM registration");
+                RefreshThumb(s,i);
                 left+=w+18;
             }
             y+=232*factors[i]/100+26;
         }
-        frames++;Invalidate();
+        frames++;ScreenLayer.Invalidate();
     }
     void MoveCamera(Point a,Point b,Point anchor){
         range.Open(true);
@@ -118,6 +151,7 @@ sealed class Motion:Form {
             var old=sources[lastSource];
             var h=old.Handles[lastRow];
             if(Native.Owned(h,old.Process.Id))Native.SetWindowPos(h,IntPtr.Zero,old.Homes[lastRow].Left,old.Homes[lastRow].Top,0,0,0x15);
+            if(split)RefreshThumb(old,lastRow);
         }
         lastSource=lastRow=-1;
     }
@@ -126,8 +160,16 @@ sealed class Motion:Form {
         busy=true;
         try{
             int i,j;lastMouse=mouse;
-            if(!Find(mouse,out i,out j)){
-                if(Region!=null){Region=null;ReleaseTarget();LayoutViews();}
+            bool inside=Find(mouse,out i,out j);
+            bool pin=false;
+            if(split && mode=="motion" && lastSource>=0){
+                var prior=sources[lastSource];
+                bool same=i==lastRow && j==lastSource;
+                pin=Follow.PinCapture(lastRow,lastSource,!same && Native.Captured(prior.Handles[lastRow],prior.Process.Id),same);
+                if(pin){i=lastRow;j=lastSource;pins++;}
+            }
+            if(!inside && !pin){
+                if(Region!=null){Region=null;ReleaseTarget();RefreshRegion();}
                 return;
             }
             var s=sources[j];
@@ -136,7 +178,7 @@ sealed class Motion:Form {
             int x=Follow.Left(mouse.X,r.Left,0,(double)r.Width/s.Size.Width);
             int y=Follow.Left(mouse.Y,r.Top,0,(double)r.Height/s.Size.Height);
             if(!Bounds.Contains(new Rectangle(x,y,s.Size.Width,s.Size.Height))){
-                Region=null;blocked++;ReleaseTarget();LayoutViews();return;
+                Region=null;blocked++;ReleaseTarget();RefreshRegion();return;
             }
             bool change=lastSource!=j || lastRow!=i;
             if(change)ReleaseTarget();
@@ -147,14 +189,16 @@ sealed class Motion:Form {
             moves++;if(gesture)withPad++;
             if(Native.Rect(s.Handles[i])!=new Rectangle(x,y,s.Size.Width,s.Size.Height)){drift++;Region=null;return;}
             lastSource=j;lastRow=i;
+            if(split)RefreshThumb(s,i);
+            if(pin){Region=null;lastMouse=new Point(int.MinValue,int.MinValue);return;}
             if(range.Closed)return;
             var p=PointToClient(mouse);
             var hole=Rectangle.Intersect(new Rectangle(p.X-7,p.Y-7,15,15),s.Boxes[i]);
             var region=new Region(ClientRectangle);region.Exclude(hole);Region=region;
-            LayoutViews();
+            RefreshRegion();
             opened++;
             if(Native.GetAncestor(Program.WindowFromPoint(mouse),2)!=s.Handles[i]){
-                misses++;Region=null;LayoutViews();
+                misses++;Region=null;RefreshRegion();
             }
         }finally{busy=false;}
     }
@@ -187,11 +231,11 @@ sealed class Motion:Form {
         int ms=unchecked(Environment.TickCount-start);
         range.Tick();
         if(ms>=seconds*1000){
-            if(mode!="motion")Program.Log("checks="+pixelChecks+" rows="+String.Join(",",colors));
+            if(mode!="motion")Program.Log("checks="+pixelChecks+" rows="+String.Join(",",colors)+" misses="+misses+" errors="+errors+" drift="+drift+" layouts="+frames);
             if(mode=="crash"){Program.Log("abrupt exit moves="+moves+" pixels="+goodPixels);Environment.Exit(29);}
             Close();return;
         }
-        if(steps++%20==0)Invalidate(new Rectangle(0,0,Width,64));
+        if(steps++%20==0)ScreenLayer.Invalidate(new Rectangle(0,0,Width,64));
         if(mode=="motion"){Track(Cursor.Position,false);return;}
         if(ms<500)return;
         if(steps%12==0)CheckPixels();
@@ -215,6 +259,10 @@ sealed class Motion:Form {
         base.WndProc(ref m);
     }
     protected override void OnPaint(PaintEventArgs e){
+        base.OnPaint(e);
+        if(!split)DrawLabels(this,e);
+    }
+    void DrawLabels(object sender,PaintEventArgs e){
         if(!ready)return;
         using(var f=new Font("Segoe UI",16,FontStyle.Bold,GraphicsUnit.Pixel)){
             e.Graphics.DrawString("DriftWin  1.4    /    Текст, ползунок, оранжевая метка → A или B     •     Ctrl+Alt+Q     •     "+(seconds-(Environment.TickCount-start)/1000)+" с     •     PTP "+pad.Two,f,Brushes.White,24,16);
@@ -223,11 +271,11 @@ sealed class Motion:Form {
                 e.Graphics.DrawString(Math.Round(factors[i]*zoom)+"%",f,Brushes.White,r.Left-85,r.Top+8);
             }
         }
-        base.OnPaint(e);
     }
     protected override void OnFormClosed(FormClosedEventArgs e){
         done=true;timer.Stop();Program.UnregisterHotKey(Handle,1);
         pad.End("closed");Program.Log(pad.Summary());Program.Log(range.Summary());
+        if(split)Program.Log("capturePins="+pins+" refreshes="+refreshes);
         Program.Log(String.Format("moves={0} withPad={1} frames={2} opened={3} misses={4} blocked={5} intercepted={6} drift={7} errors={8} pixels={9} updateUs={10} cpuMs={11} elapsedMs={12}",
             moves,withPad,frames,opened,misses,blocked,swallowed,drift,errors,goodPixels,cost,
             (long)Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds,clock.ElapsedMilliseconds));

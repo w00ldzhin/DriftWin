@@ -25,5 +25,11 @@ static class Tests {
         for(int i=20;i>=1;i--)stats.Add(i);
         Check(stats.ToString()=="n=20,p50=10,p95=19,max=20");
         Check(Marshal.SizeOf(typeof(Native.Thumb))==48);
+        Check(Marshal.SizeOf(typeof(Native.GuiInfo))==72);
+        Check(Follow.PinCapture(2,1,true,false));
+        Check(!Follow.PinCapture(2,1,false,false));
+        Check(!Follow.PinCapture(-1,1,true,false));
+        Check(!Follow.PinCapture(2,2,true,true));
+        Check(!Follow.PinCapture(2,1,true,true));
     }
 }
