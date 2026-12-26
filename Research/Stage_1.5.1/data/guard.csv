@@ -31,3 +31,7 @@ benchAperture,1088,0,false,true,true,false,21,true,true
 benchAperture,1321,0,false,true,true,false,42,true,true
 benchAperture,1473,0,false,true,true,false,42,true,true
 benchAperture,287,0,false,true,true,false,42,true,true
+benchCapture,4058,0,false,true,true,false,22,true,true
+benchCapture,4987,0,false,true,true,false,24,true,true
+benchCapture,4920,0,false,true,true,false,35,true,true
+benchCapture,4923,0,false,true,true,false,25,true,true

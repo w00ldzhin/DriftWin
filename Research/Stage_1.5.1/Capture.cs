@@ -31,12 +31,14 @@ static partial class Program {
                 File.WriteAllText("capture-status",hr+","+Us(init));
                 if(!opened)return;
                 using(var w=new StreamWriter("capture.csv")){
-                    w.WriteLine("phase,op,ordinal,color,elapsedUs,ageUs,sampleUs");
-                    int[] ops={4,3,4,1,0,3,4,3,1,0,4,3,4};
+                    w.WriteLine("phase,op,ordinal,color,elapsedUs,ageUs,sampleUs,ownedOverMarker");
+                    int[] ops={4,3,4,1,3,4,0,3,4,3,1,4,3,0,4,3,4};
                     for(int j=0;j<ops.Length;j++){
                         if(!Running())break;
                         int op=ops[j];long start=Now();
                         ChangeScene(op);
+                        int covered=popup!=null && popup.Visible && popup.Owner==this &&
+                            popup.Bounds.Contains(PointToScreen(new System.Drawing.Point(180,21)))?1:0;
                         int n=0;
                         while(Us(start)<(j==0?700000:225000) && Running()){
                             Application.DoEvents();
@@ -45,11 +47,11 @@ static partial class Program {
                             long cost=Us(t);
                             if(color==0){System.Threading.Thread.Sleep(4);continue;}
                             long age=(long)(Now()*1000000.0/Stopwatch.Frequency)-stamp/10;
-                            w.WriteLine(String.Join(",",j,op,++n,color,Us(start),age,cost));
+                            w.WriteLine(String.Join(",",j,op,++n,color,Us(start),age,cost,covered));
                             if(color<0)return;
                             System.Threading.Thread.Sleep(3);
                         }
-                        if(n==0)w.WriteLine(String.Join(",",j,op,0,0,Us(start),-1,-1));
+                        if(n==0)w.WriteLine(String.Join(",",j,op,0,0,Us(start),-1,-1,covered));
                         w.Flush();
                     }
                 }

@@ -11,7 +11,7 @@ function ranks(a,k){
     return [.5,.95,.99,1].map(p=>sorted[Math.ceil(sorted.length*p)-1]).join('/')
 }
 const guard=read('guard')
-assert.equal(guard.length,32)
+assert.equal(guard.length,36)
 assert(guard.every(g=>g.ok==='true'&&g.clean==='true'&&g.restored==='true'&&g.exit===0))
 console.log('guard ms',ranks(guard,'recoveryMs'))
 const sim=read('../race')
@@ -83,4 +83,11 @@ for(const [file,n] of [['bridge',90],['occluded',156],['aperture',216]]){
     console.log(file,'no sample',count(rows,r=>r.nested===-1),'correct',count(rows,r=>r.nested===(r.want??r.full)))
 }
 assert.equal(read('visibility')[0].after,-1)
+const cap=read('capture'),frames=cap.filter(r=>r.ordinal>0)
+assert.equal(new Set(cap.map(r=>r.run+','+r.phase)).size,51)
+assert.equal(count(cap,r=>r.op<=1&&r.ordinal===0),12)
+assert.equal(count(cap,r=>r.ordinal===1&&r.ownedOverMarker),12)
+assert.equal(frames.length,44)
+assert(frames.every(r=>r.op>=3&&r.color===5-r.op))
+console.log('WGC elapsed/operation/age, negative',ranks(frames.filter(r=>r.ordinal===1),'elapsedUs'),ranks(frames,'sampleUs'),ranks(frames,'ageUs'),count(frames,r=>r.ageUs<0),Math.min(...frames.map(r=>r.ageUs)))
 console.log('Archive verified')
