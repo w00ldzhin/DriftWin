@@ -109,6 +109,7 @@ static partial class Program {
                 case "benchHit": HitTest();break;
                 case "benchBridge": Bridge();break;
                 case "benchOccluded": Occluded();break;
+                case "benchAperture": Aperture();break;
                 case "benchSmoke": Stand(false);break;
                 case "benchPhysical": Stand(true);break;
                 case "benchRepair1":case "benchRepair2":case "benchRepair3":

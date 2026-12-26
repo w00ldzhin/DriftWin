@@ -21,3 +21,12 @@ benchSmoke,4282,0,false,true,true,false,21,true,true
 benchSmoke,4381,0,false,true,true,false,22,true,true
 benchSmoke,4270,0,false,true,true,false,21,true,true
 benchSmoke,4676,0,false,true,true,false,44,true,true
+benchBridge,1310,0,false,true,true,false,21,true,true
+benchBridge,1563,0,false,true,true,false,32,true,true
+benchBridge,1687,0,false,true,true,false,31,true,true
+benchOccluded,1405,0,false,true,true,false,21,true,true
+benchOccluded,1636,0,false,true,true,false,42,true,true
+benchOccluded,1724,0,false,true,true,false,21,true,true
+benchAperture,1088,0,false,true,true,false,21,true,true
+benchAperture,1321,0,false,true,true,false,42,true,true
+benchAperture,1473,0,false,true,true,false,42,true,true

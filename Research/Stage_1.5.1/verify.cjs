@@ -11,7 +11,7 @@ function ranks(a,k){
     return [.5,.95,.99,1].map(p=>sorted[Math.ceil(sorted.length*p)-1]).join('/')
 }
 const guard=read('guard')
-assert.equal(guard.length,22)
+assert.equal(guard.length,31)
 assert(guard.every(g=>g.ok==='true'&&g.clean==='true'&&g.restored==='true'&&g.exit===0))
 console.log('guard ms',ranks(guard,'recoveryMs'))
 const sim=read('../race')
@@ -72,3 +72,8 @@ for(let i=1;i<=3;i++){
     assert.equal(result.exact,39);assert.equal(result.physical,'NOT_TESTED')
 }
 console.log('Archive verified')
+for(const [file,n] of [['bridge',90],['occluded',156],['aperture',216]]){
+    const rows=read(file)
+    assert.equal(rows.length,n)
+    console.log(file,'no sample',count(rows,r=>r.nested===-1),'correct',count(rows,r=>r.nested===(r.want??r.full)))
+}

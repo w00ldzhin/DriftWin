@@ -1,4 +1,4 @@
-param([ValidateSet('Hit','Transfer','Composition','Threshold','Swap','Repair','Smoke','Physical','Bridge','Occluded')][string]$Test='Smoke',[ValidateRange(1,3)][int]$Repeat=1)
+param([ValidateSet('Hit','Transfer','Composition','Threshold','Swap','Repair','Smoke','Physical','Bridge','Occluded','Aperture')][string]$Test='Smoke',[ValidateRange(1,3)][int]$Repeat=1)
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage151/stage15'
 if(Test-Path "$base/STOP"){throw 'STOP requested'}
