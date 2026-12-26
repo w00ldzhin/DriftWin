@@ -52,6 +52,15 @@ for(const n of [1,4])for(const b of [0,1]){
  }
 }
 const crash=data('crash')
+const routes=[...data('direct'),...data('peers')]
+assert.equal(routes.length,87)
+for(const kind of [0,1,2,3,4,5,6,7]){
+ const a=routes.filter(r=>r.kind===kind)
+ const attempted=a.flatMap(r=>[r.drag,r.wheel]).filter(x=>x!==1)
+ assert.ok(a.every(r=>r.sameRect===1&&(!r.bind?r.commit===0&&r.drop===0:r.surface===r.bind)))
+ console.log('DComp',kind,'attached/denied/asked',attempted.filter(x=>!x).length,attempted.filter(x=>x===-2147024891).length,attempted.length,
+ 'image/total',a.filter(r=>r.last===2&&r.first===(r.mode?1:2)).length,a.length)
+}
 assert.equal(crash.length,42)
 assert.ok(crash.every(r=>r.alive===+(r.step<4)&&r.exit===(r.alive?0:63)))
 for(const a of group(crash,r=>r.run))console.log('crash',a.map(r=>r.color).join(''))

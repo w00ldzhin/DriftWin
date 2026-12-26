@@ -37,6 +37,7 @@ static partial class Program {
     sealed partial class Target{
         readonly Surface[] windows=new Surface[4];
         public IntPtr LayersAction(int act,int k){
+            if(act==7||act==8)return ExtraLayer(act==7);
             windows[0]=this;
             if(act==0 && k!=0){
                 Check(windows[k]==null);

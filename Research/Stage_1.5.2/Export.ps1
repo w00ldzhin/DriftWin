@@ -1,7 +1,7 @@
 # Only numeric/category data from non-interactive tests. Never export a physical trace.
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage152/stage15'
-foreach($kind in 'layers','edit','crash','burst'){
+foreach($kind in 'layers','edit','crash','burst','direct','peers'){
     $files=@(Get-ChildItem "$base/Drift*/$kind.csv" | Sort-Object LastWriteTime | Select-Object -Last 3)
     if($files.Count -ne 3){throw 'Need three runs'}
     $names=@($kind)

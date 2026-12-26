@@ -107,6 +107,10 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchPeers1":case "benchPeers2":case "benchPeers3":
+                    Direct(int.Parse(args[0].Substring(10)),true);break;
+                case "benchDirect1":case "benchDirect2":case "benchDirect3":
+                    Direct(int.Parse(args[0].Substring(11)));break;
                 case "benchSmoke": Stand(false);break;
                 case "benchPhysical": Stand(true);break;
                 case "benchBurst1":case "benchBurst2":case "benchBurst3":

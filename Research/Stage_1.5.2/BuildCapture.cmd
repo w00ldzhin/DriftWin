@@ -5,7 +5,7 @@ if not exist "%VCVARS%" exit /b 2
 call "%VCVARS%" >nul
 if errorlevel 1 exit /b 2
 pushd "%~dp0..\..\target\stage152\stage15\build\release" || exit /b 3
-cl /nologo /std:c++20 /EHsc /W3 /O2 /MD /LD "%~dp0Capture.cpp" /Fe:Capture152.dll /link d3d11.lib windowsapp.lib user32.lib
+cl /nologo /std:c++20 /EHsc /W3 /O2 /MD /LD "%~dp0Capture.cpp" "%~dp0Routes.cpp" /Fe:Capture152.dll /link d3d11.lib dcomp.lib windowsapp.lib user32.lib
 set "RC=%ERRORLEVEL%"
 popd
 exit /b %RC%
