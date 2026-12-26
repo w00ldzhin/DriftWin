@@ -1,0 +1,58 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const {parse}=require('../Stage_1.5.1/analyze.cjs')
+const data=name=>parse(fs.readFileSync(__dirname+'/data/'+name+'.csv','utf8'))
+const sum=(rows,key)=>rows.reduce((n,r)=>n+r[key],0)
+const q=(xs,k=.5)=>xs.sort((a,b)=>a-b)[Math.ceil(xs.length*k)-1]
+const stats=xs=>[.5,.95,.99,1].map(k=>+q(xs,k).toFixed(2))
+const group=(rows,id)=>Object.values(Object.groupBy(rows,id))
+const proof=data('proof'),stress=data('stress'),edit=data('edit')
+assert.equal(sum(proof,'bad'),0)
+assert.equal(stress.length,180)
+for(const r of stress){
+ assert.equal(r.received,130)
+ assert.equal(r.badSnapshot,0)
+ assert.equal(r.cancel,+!!r.fault)
+ assert.equal(r.applied,r.cancel?r.cut:r.received)
+}
+assert.equal(edit.length,96)
+for(const r of edit){
+ assert.equal(r.wideUp,r.hi*65536+r.lo)
+ assert.equal(r.wideDown%65536,r.caret)
+ assert.equal(r.released,1)
+ assert.equal(r.sent,r.cancelled?65:130)
+ assert.equal(r.exact,+(!r.cancelled&&r.caret===r.start&&r.lo===r.start&&r.hi===r.end))
+}
+console.log('EDIT exact/cancelled',sum(edit,'exact'),sum(edit,'cancelled'),'age(us)',stats(stress.map(r=>r.ageUs)))
+const layers=data('layers'),metrics=data('metrics'),gpu=data('gpu')
+assert.equal(layers.length,4080)
+assert.equal(metrics.length,12)
+assert.ok(gpu.every(g=>metrics.some(m=>['run','group','bridge','n'].every(k=>g[k]===m[k]))))
+for(const n of [1,4])for(const b of [0,1]){
+ const select=r=>r.n===n&&r.bridge===b
+ const rows=layers.filter(select),cost=metrics.filter(select),load=gpu.filter(select)
+ const steps=group(rows,r=>[r.run,r.step,r.slot]).map(set=>{
+    assert.deepEqual(set.map(r=>r.sample),[0,1,2,3])
+    const valid=set.filter(r=>r.color>=0&&(r.screen||(r.captureAgeUs>=0&&r.captureAgeUs<=r.elapsedUs)))
+    const last=valid.at(-1),first=valid.find(r=>r.color===r.want)
+    return {...set[0],ok:last?.color===set[0].want,missing:!last,delay:first?.elapsedUs}
+ })
+ assert.equal(steps.length,102*n)
+ const phase=group(steps,r=>r.phase).map(a=>a[0].phase+'='+a.filter(r=>r.ok).length+'/'+a.length+'~'+a.filter(r=>r.missing).length).join(' ')
+ const hits=steps.filter(r=>r.delay!=null)
+ const fresh=steps.filter(r=>r.ok).length
+ console.log({n,b,fresh,missing:steps.filter(r=>r.missing).length,total:steps.length,hits:hits.length,
+    runs:[1,2,3].map(i=>steps.filter(r=>r.run===i&&r.ok).length),
+    observedMs:stats(hits.map(r=>r.delay/1000)),apiUs:stats(steps.filter(r=>r.slot===0).map(r=>r.apiUs)),
+    cpu:stats(cost.map(r=>100*r.cpuUs/r.elapsedUs)),mem:stats(cost.map(r=>r.working/1048576)),
+    samples:load.length,gpu:stats(load.map(r=>r.gpu)),vram:stats(load.map(r=>r.vramMiB))})
+ console.log(phase)
+ for(const key of ['popup','dismiss','update','repair','replace','overlap']){
+    const a=steps.filter(r=>r.phase===key&&r.slot===(key==='replace'?3:0))
+    if(a.length)console.log(key,a.filter(r=>r.ok).length,a.length,a.filter(r=>r.missing).length)
+ }
+}
+const crash=data('crash')
+assert.equal(crash.length,42)
+assert.ok(crash.every(r=>r.alive===+(r.step<4)&&r.exit===(r.alive?0:63)))
+for(const a of group(crash,r=>r.run))console.log('crash',a.map(r=>r.color).join(''))
+console.log('focus',layers.filter(r=>r.phase==='focus'&&r.step%2===r.slot&&r.focused).length,'/48')

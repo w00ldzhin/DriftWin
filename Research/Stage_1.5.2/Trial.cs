@@ -68,6 +68,7 @@ static partial class Program {
         protected override void WndProc(ref Message m){
             if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg==ControlCase){m.Result=ControlAction(m.WParam.ToInt32(),m.LParam);return;}
+            if(m.Msg==LayerCase){m.Result=LayersAction(m.WParam.ToInt32(),m.LParam.ToInt32());return;}
             bool done=false;Observe(ref m,ref done);
             if(!done)base.WndProc(ref m);
         }
@@ -96,15 +97,19 @@ static partial class Program {
     [STAThread] static int Main(string[] args){
         try{
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+            System.Threading.Thread.CurrentThread.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             Check(SetThreadDpiAwarenessContext((IntPtr)(-4))!=Z);
             key=args[1];guard=Process.GetProcessById(int.Parse(args[2]));
             Check(!guard.HasExited && key.StartsWith("Drift15-") && new DirectoryInfo(".").Name==key);
             if(args[0]=="fixture"){Fixture();return 0;}
             var ids=File.ReadAllText("ready").Split(' ');
             owner=Process.GetProcessById(int.Parse(ids[0]));source=(IntPtr)long.Parse(ids[1]);
-            Check(Running()&&Valid());
+            Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchLayers1":case "benchLayers2":case "benchLayers3":
+                    Layers(int.Parse(args[0].Substring(11)));break;
+                case "close":Crash();break;
                 case "benchEdit1":case "benchEdit2":case "benchEdit3":
                     Edit(1520+int.Parse(args[0].Substring(9)));break;
                 default: throw new ArgumentException();
