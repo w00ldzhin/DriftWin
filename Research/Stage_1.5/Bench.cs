@@ -92,7 +92,7 @@ static partial class Program {
         var props=new Native.Thumb{dest=Native.Raw(r),flags=29,visible=1,opacity=255,client=1};
         Check(Native.DwmUpdateThumbnailProperties(thumb,ref props)==0);
     }
-    static int MarkerMatch(Surface host,Rectangle dest,Color color){
+    static int MarkerMatch(Surface host,Rectangle dest,Color color,bool near=false){
         var spot=host.PointToScreen(new Point(dest.Left+dest.Width/2,dest.Top+dest.Height/9));
         if(WindowFromPoint(spot)!=host.Handle)return -1;
         var dc=Native.GetDC(Z);
@@ -100,6 +100,7 @@ static partial class Program {
         try{
             uint rgb=Native.GetPixel(dc,spot.X,spot.Y);
             if(rgb==uint.MaxValue || WindowFromPoint(spot)!=host.Handle)return -1;
+            if(near)return Math.Abs((int)(rgb&255)-color.R)<=5 && Math.Abs((int)((rgb>>8)&255)-color.G)<=5 && Math.Abs((int)((rgb>>16)&255)-color.B)<=5?1:0;
             return rgb==(uint)(color.R+256*color.G+65536*color.B)?1:0;
         } finally{Native.ReleaseDC(Z,dc);}
     }

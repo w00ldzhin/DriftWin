@@ -20,8 +20,8 @@ static partial class Program {
             IntPtr thumb;
             Check(Native.DwmRegisterThumbnail(display.Handle,source,out thumb)==0);
             try{
-                log.WriteLine("phase,width,step,centerBlue,centerViolet,insideViolet,outsideViolet");
-                foreach(string phase in new[]{"clean","inside","cross","extra","closed"}){
+                log.WriteLine("phase,width,step,centerBlue,centerViolet,insideViolet,outsideViolet,nearBlue");
+                foreach(string phase in new[]{"clean","inside","cross","extra","closed","rebind","refresh"}){
                     IntPtr extra=Z;
                     if(phase=="inside")Send(ShowOwned,Tag,Z);
                     if(phase=="cross")Send(ShowOwned,(IntPtr)2,Z);
@@ -31,9 +31,15 @@ static partial class Program {
                         Check(Native.DwmRegisterThumbnail(display.Handle,h,out extra)==0);
                     }
                     if(phase=="closed")Send(ShowOwned,Z,Z);
+                    if(phase=="rebind"){
+                        Check(Native.DwmUnregisterThumbnail(thumb)==0);
+                        Check(Target() && Native.DwmRegisterThumbnail(display.Handle,source,out thumb)==0);
+                    }
+                    if(phase=="refresh")Send(ShowOwned,(IntPtr)3,Z);
+                    bool sweep=phase!="inside" && phase!="cross" && phase!="extra";
                     try{
-                        for(int j=0;j<(phase=="clean"||phase=="closed"?8:1);j++){
-                            int w=(phase=="clean"||phase=="closed")?90+45*j/2:360;
+                        for(int j=0;j<(sweep?8:1);j++){
+                            int w=sweep?90+45*j/2:360;
                             var r=new Rectangle(dest.X,dest.Y,w,(196*w+180)/360);
                             Draw(thumb,r);
                             if(extra!=Z)Draw(extra,new Rectangle(r.X+260,r.Y,200,48));
@@ -41,7 +47,7 @@ static partial class Program {
                                 Checkpoint();Application.DoEvents();Check(DwmFlush()==0);
                                 var a=r;var b=r;a.Offset(130,0);b.Offset(230,0);
                                 log.WriteLine(String.Join(",",phase,w,i,MarkerMatch(host,r,Marker),MarkerMatch(host,r,Violet),
-                                    w==360?MarkerMatch(host,a,Violet):-2,w==360?MarkerMatch(host,b,Violet):-2));
+                                    w==360?MarkerMatch(host,a,Violet):-2,w==360?MarkerMatch(host,b,Violet):-2,MarkerMatch(host,r,Marker,true)));
                             }
                         }
                     }finally{if(extra!=Z)Native.DwmUnregisterThumbnail(extra);}

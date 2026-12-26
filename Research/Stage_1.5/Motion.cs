@@ -9,6 +9,7 @@ static partial class Program {
     sealed partial class FixtureForm {
         Surface popup;
         IntPtr Toggle(int mode){
+            if(mode==3){Refresh();return Z;}
             if(mode==2){
                 popup.Left=Left+260;popup.Refresh();return popup.Handle;
             }
