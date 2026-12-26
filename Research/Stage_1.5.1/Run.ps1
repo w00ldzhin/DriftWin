@@ -1,11 +1,11 @@
-param([ValidateSet('Hit','Transfer','Composition','Threshold')][string]$Test='Hit',[ValidateRange(1,3)][int]$Repeat=1)
+param([ValidateSet('Hit','Transfer','Composition','Threshold','Swap')][string]$Test='Hit',[ValidateRange(1,3)][int]$Repeat=1)
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage151/stage15'
 if(Test-Path "$base/STOP"){throw 'STOP requested'}
 foreach($i in 1..$Repeat){
     $before=[datetime]::UtcNow
     $mode="bench$Test"
-    if($Test -in 'Transfer','Composition','Threshold'){$mode+=$i}
+    if($Test -in 'Transfer','Composition','Threshold','Swap'){$mode+=$i}
     & "$base/build/release/guard151.exe" $mode
     $result=$LASTEXITCODE
     $dirs=@(Get-ChildItem $base -Directory -Filter 'Drift15-*' | Where-Object CreationTimeUtc -GE $before)
