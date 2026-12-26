@@ -80,6 +80,7 @@ static partial class Program {
         }
         partial void Observe(ref Message m,ref bool done);
         protected override void WndProc(ref Message m){
+            if(m.Msg==FaultCall){m.Result=FaultAction(m.WParam.ToInt32());return;}
             if(m.Msg==0x8457){m.Result=Setup(m.WParam.ToInt32());return;}
             if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg==ControlCase){m.Result=ControlAction(m.WParam.ToInt32(),m.LParam);return;}
@@ -102,6 +103,7 @@ static partial class Program {
             timer.Interval=25;
             timer.Tick+=delegate{
                 if(File.Exists("cancel") && !File.Exists("released")){
+                    f.Recover();
                     if(GetCapture()!=Z)ReleaseCapture();
                     if(GetCapture()==Z)File.WriteAllText("released","");
                 }
@@ -123,6 +125,7 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchRpc":case "benchLoss":case "close":case "kill":case "captureKill":case "hang":Fault(args[0]);break;
                 case "benchDual":Stand(true);break;
                 case "benchOpt1":case "benchOpt2":case "benchOpt3":Occlusion(int.Parse(args[0].Substring(8)));break;
                 case "benchCheck":Board(true,false);break;
