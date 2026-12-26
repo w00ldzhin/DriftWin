@@ -1,10 +1,12 @@
-param([ValidateSet('Hit')][string]$Test='Hit',[ValidateRange(1,5)][int]$Repeat=1)
+param([ValidateSet('Hit','Transfer')][string]$Test='Hit',[ValidateRange(1,3)][int]$Repeat=1)
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage151/stage15'
 if(Test-Path "$base/STOP"){throw 'STOP requested'}
 foreach($i in 1..$Repeat){
     $before=[datetime]::UtcNow
-    & "$base/build/release/guard151.exe" "bench$Test"
+    $mode="bench$Test"
+    if($Test -eq 'Transfer'){$mode+=$i}
+    & "$base/build/release/guard151.exe" $mode
     $result=$LASTEXITCODE
     $dirs=@(Get-ChildItem $base -Directory -Filter 'Drift15-*' | Where-Object CreationTimeUtc -GE $before)
     if($dirs.Count -ne 1){throw "Ambiguous run directory"}
