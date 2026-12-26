@@ -71,7 +71,7 @@ static partial class Program {
     sealed partial class FixtureForm:Surface {
         public Button button=new Button {Bounds=new Rectangle(12,58,336,120),FlatStyle=FlatStyle.System,Text="DriftWin 1.5"};
         public IntPtr Child(){
-            Controls.Add(button);Check(SetProp(button.Handle,key,Program.Tag));return button.Handle;
+            Controls.Add(button);Check(SetProp(button.Handle,key,Program.Tag));Observe();return button.Handle;
         }
     }
     static void Fault(string mode){
@@ -103,7 +103,8 @@ static partial class Program {
                 var ids=File.ReadAllText("ready").Split(' ');
                 owner=Process.GetProcessById(int.Parse(ids[0]));source=(IntPtr)long.Parse(ids[1]);
                 Checkpoint();
-                Fault(args[0]);
+                child=(IntPtr)long.Parse(ids[2]);
+                if(args[0].StartsWith("bench"))Bench(args[0]);else Fault(args[0]);
             }
             return 0;
         } catch(ApplicationException){return 51;}

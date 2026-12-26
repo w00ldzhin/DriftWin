@@ -1,0 +1,39 @@
+A n 320 CPU% 16.8 Hz 30.1 RSSMiB 30.0 p50us 1754 ok 319 load 0 - - - -
+B n 320 CPU% 17.3 Hz 28.8 RSSMiB 30.0 p50us 1782 ok 319 load 0 - - - -
+C n 320 CPU% 13.8 Hz 31.4 RSSMiB 30.0 p50us 1617 ok 319 load 0 - - - -
+B n 320 CPU% 14.7 Hz 35.1 RSSMiB 31.4 p50us 1276 ok 319 load 0 - - - -
+C n 320 CPU% 17.1 Hz 35.3 RSSMiB 29.9 p50us 1256 ok 319 load 0 - - - -
+A n 320 CPU% 16.9 Hz 32.0 RSSMiB 29.8 p50us 1533 ok 319 load 0 - - - -
+C n 320 CPU% 17.7 Hz 32.0 RSSMiB 30.0 p50us 1594 ok 319 load 0 - - - -
+A n 320 CPU% 16.1 Hz 26.6 RSSMiB 29.8 p50us 1981 ok 319 load 0 - - - -
+B n 320 CPU% 14.2 Hz 33.8 RSSMiB 30.1 p50us 1365 ok 319 load 0 - - - -
+A N 960 sent triples 960 D/M/U/cap/click/orderErr/stuck 960 960 960 960 957 0 0 exact 960 raised 3 outside ok 960 marker 1/0/NA 240 0 0
+placeUs 1754/5267/9791/31995
+routeUs 5481/17994/33701/75098
+sendUs 4789/16569/37113/91572
+flushUs 13988/32816/56111/67261
+cycleUs 31041/77314/124078/202728
+fast 0 loop 31567/78797/125289/202728 first/total 24 480 continuing N/hit/exact/<=1/error 456 456 0 174 2/3/3/3
+width: maxError/hits 90:1/57 180:1/57 225:2/57 270:2/57 360:2/57 409:2/57 540:3/57 720:3/57
+fast 1 loop 14698/59362/93803/196538 first/total 24 480 continuing N/hit/exact/<=1/error 456 0 0 0 -
+width: maxError/hits 90:-/0 180:-/0 225:-/0 270:-/0 360:-/0 409:-/0 540:-/0 720:-/0
+B N 960 sent triples 960 D/M/U/cap/click/orderErr/stuck 960 960 960 960 957 0 0 exact 960 raised 3 outside ok 960 marker 1/0/NA 240 0 0
+placeUs 1482/4488/8619/34987
+routeUs 4449/15119/27915/73234
+sendUs 3683/15758/42202/142104
+flushUs 12546/24321/39160/49133
+cycleUs 30646/63555/110265/260097
+fast 0 loop 31240/77302/110265/139741 first/total 24 480 continuing N/hit/exact/<=1/error 456 456 0 174 2/3/3/3
+width: maxError/hits 90:1/57 180:1/57 225:2/57 270:2/57 360:2/57 409:2/57 540:3/57 720:3/57
+fast 1 loop 12407/56127/121492/260097 first/total 24 480 continuing N/hit/exact/<=1/error 456 0 0 0 -
+width: maxError/hits 90:-/0 180:-/0 225:-/0 270:-/0 360:-/0 409:-/0 540:-/0 720:-/0
+C N 960 sent triples 960 D/M/U/cap/click/orderErr/stuck 960 960 960 960 957 0 0 exact 960 raised 3 outside ok 960 marker 1/0/NA 210 0 30
+placeUs 1508/4293/8452/43905
+routeUs 4708/15789/27695/99222
+sendUs 3731/14411/40490/184800
+flushUs 13020/23121/37324/45374
+cycleUs 30697/63527/93654/299286
+fast 0 loop 31454/77178/102319/299286 first/total 24 480 continuing N/hit/exact/<=1/error 456 456 0 174 2/3/3/3
+width: maxError/hits 90:1/57 180:1/57 225:2/57 270:2/57 360:2/57 409:2/57 540:3/57 720:3/57
+fast 1 loop 12414/49395/81332/202754 first/total 24 480 continuing N/hit/exact/<=1/error 456 456 0 0 9/13/13/13
+width: maxError/hits 90:5/57 180:5/57 225:7/57 270:9/57 360:10/57 409:11/57 540:12/57 720:13/57
