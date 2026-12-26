@@ -1,0 +1,372 @@
+{
+  "mode": "aim",
+  "guard": "benchAim,44258,0,false,true,true,false,42,true,true",
+  "frames": 2827,
+  "placementUs": [
+    776,
+    1547,
+    2178,
+    3988
+  ],
+  "eventAgeMs": [
+    0,
+    0,
+    16,
+    31
+  ],
+  "hitB": 2827,
+  "groups": [
+    {
+      "stage": 0,
+      "n": 0,
+      "ups": 1,
+      "status": "missing"
+    },
+    {
+      "stage": 1,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 2,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 3,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 4,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 5,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 6,
+      "n": 1,
+      "ups": 1,
+      "ms": 19947,
+      "frame": 1282,
+      "x": 188,
+      "y": 94,
+      "actualX": 188,
+      "actualY": 94,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 15.26,
+      "p": [
+        604,
+        247
+      ],
+      "rect": [
+        510,
+        200,
+        180,
+        98
+      ],
+      "hwndOrigin": [
+        416,
+        153
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 2,
+      "status": "uncertain"
+    },
+    {
+      "stage": 7,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 8,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 9,
+      "n": 1,
+      "ups": 0,
+      "ms": 25978,
+      "frame": 1669,
+      "x": -835,
+      "y": 56,
+      "actualX": 178,
+      "actualY": 232,
+      "role": 1,
+      "focus": 1,
+      "capture": 0,
+      "fg": 1,
+      "age": 16,
+      "versionAgeMs": 9.7,
+      "p": [
+        178,
+        232
+      ],
+      "rect": [
+        521,
+        209,
+        148,
+        80
+      ],
+      "hwndOrigin": [
+        415,
+        151
+      ],
+      "error": null,
+      "min": null,
+      "max": null,
+      "status": "outside"
+    },
+    {
+      "stage": 10,
+      "n": 1,
+      "ups": 2,
+      "ms": 27289,
+      "frame": 1754,
+      "x": 177,
+      "y": 96,
+      "actualX": 177,
+      "actualY": 96,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 1.49,
+      "p": [
+        592,
+        247
+      ],
+      "rect": [
+        415,
+        151,
+        360,
+        196
+      ],
+      "hwndOrigin": [
+        415,
+        151
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 0,
+      "status": "exact"
+    },
+    {
+      "stage": 11,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 12,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 13,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 14,
+      "n": 2,
+      "ups": 2,
+      "ms": 33615,
+      "frame": 2160,
+      "x": 200,
+      "y": 96,
+      "actualX": 200,
+      "actualY": 96,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 10.43,
+      "p": [
+        592,
+        247
+      ],
+      "rect": [
+        371,
+        141,
+        397,
+        216
+      ],
+      "hwndOrigin": [
+        392,
+        151
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 2,
+      "status": "uncertain"
+    },
+    {
+      "stage": 15,
+      "n": 1,
+      "ups": 1,
+      "ms": 35276,
+      "frame": 2267,
+      "x": 184,
+      "y": 96,
+      "actualX": 184,
+      "actualY": 96,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 14.71,
+      "p": [
+        602,
+        246
+      ],
+      "rect": [
+        325,
+        102,
+        540,
+        294
+      ],
+      "hwndOrigin": [
+        418,
+        150
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 0,
+      "status": "exact"
+    },
+    {
+      "stage": 16,
+      "n": 0,
+      "ups": 0,
+      "status": "missing"
+    },
+    {
+      "stage": 17,
+      "n": 1,
+      "ups": 1,
+      "ms": 39215,
+      "frame": 2520,
+      "x": 128,
+      "y": 96,
+      "actualX": 128,
+      "actualY": 96,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 10.76,
+      "p": [
+        591,
+        246
+      ],
+      "rect": [
+        398,
+        102,
+        540,
+        294
+      ],
+      "hwndOrigin": [
+        463,
+        150
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 4,
+      "status": "uncertain"
+    },
+    {
+      "stage": 18,
+      "n": 1,
+      "ups": 1,
+      "ms": 41181,
+      "frame": 2647,
+      "x": 174,
+      "y": 96,
+      "actualX": 174,
+      "actualY": 96,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 7.27,
+      "p": [
+        591,
+        246
+      ],
+      "rect": [
+        330,
+        102,
+        540,
+        294
+      ],
+      "hwndOrigin": [
+        417,
+        150
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 2,
+      "status": "uncertain"
+    },
+    {
+      "stage": 19,
+      "n": 1,
+      "ups": 1,
+      "ms": 42643,
+      "frame": 2741,
+      "x": 204,
+      "y": 96,
+      "actualX": 204,
+      "actualY": 96,
+      "role": 2,
+      "focus": 2,
+      "capture": 0,
+      "fg": 2,
+      "age": 0,
+      "versionAgeMs": 2.77,
+      "p": [
+        591,
+        246
+      ],
+      "rect": [
+        264,
+        92,
+        577,
+        314
+      ],
+      "hwndOrigin": [
+        387,
+        150
+      ],
+      "error": 0,
+      "min": 0,
+      "max": 2,
+      "status": "uncertain"
+    }
+  ]
+}
