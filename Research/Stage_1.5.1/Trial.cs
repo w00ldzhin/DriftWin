@@ -67,6 +67,9 @@ static partial class Program {
         partial void Observe(ref Message m,ref bool done);
         protected override void WndProc(ref Message m){
             if(m.Msg==Query){m.Result=WindowFromPoint(Unpack(m.LParam.ToInt64()));return;}
+            if(m.Msg==WgcRequest && File.Exists("wgc-armed")){
+                BeginInvoke(new Action(MeasureTexture));m.Result=One;return;
+            }
             if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg>=StartPath && m.Msg<=Finish){Receive(ref m);return;}
             bool done=false;Observe(ref m,ref done);
@@ -107,6 +110,7 @@ static partial class Program {
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
                 case "benchHit": HitTest();break;
+                case "benchCapture": CaptureTrial();break;
                 case "benchBridge": Bridge();break;
                 case "benchOccluded": Occluded();break;
                 case "benchAperture": Aperture();break;
