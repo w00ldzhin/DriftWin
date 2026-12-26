@@ -46,6 +46,10 @@ static partial class Program {
     static Point Unpack(long n){return new Point((short)n,(short)(n>>16));}
     static int Map(int x,int left,int d,int extent){return (int)Math.Floor((x-left)*(double)extent/d);}
     class Surface:Form {
+        protected override bool ProcessCmdKey(ref Message m,Keys keys){
+            if(keys==Keys.Escape){File.WriteAllText("exit","");return true;}
+            return base.ProcessCmdKey(ref m,keys);
+        }
         protected override bool ShowWithoutActivation{get{return true;}}
         public Surface(){
             FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
@@ -76,6 +80,7 @@ static partial class Program {
         }
         partial void Observe(ref Message m,ref bool done);
         protected override void WndProc(ref Message m){
+            if(m.Msg==0x8457){m.Result=Setup(m.WParam.ToInt32());return;}
             if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg==ControlCase){m.Result=ControlAction(m.WParam.ToInt32(),m.LParam);return;}
             if(m.Msg==0x8456){m.Result=RegisterTouchpadCapableThread(m.WParam!=Z)?One:Z;return;}
@@ -118,6 +123,9 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchCheck":Board(true,false);break;
+                case "benchBoard":Board(false,false);break;
+                case "benchText":Board(false,true);break;
                 case "benchCompare1":case "benchCompare2":case "benchCompare3":Compare(int.Parse(args[0].Substring(12)));break;
                 case "benchSmoke":Stand(false);break;
                 case "benchPad":Lab(false);break;
