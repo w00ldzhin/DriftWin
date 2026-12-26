@@ -5,6 +5,13 @@ using System.IO;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 static partial class Program {
+    [DllImport("kernel32")]static extern uint GetCurrentThreadId();
+    [DllImport("user32")]static extern IntPtr GetThreadDesktop(uint tid);
+    [DllImport("user32")]static extern bool GetUserObjectInformationW(IntPtr h,int n,out int value,uint size,out uint actual);
+    static bool DesktopReceivesInput(){
+        int value;uint bytes;
+        return GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()),6,out value,4,out bytes)&&value!=0;
+    }
     [DllImport("user32")]static extern int GetWindowRgn(IntPtr h,IntPtr r);
     [DllImport("gdi32")]static extern IntPtr CreateRectRgn(int x,int y,int x2,int y2);
     [DllImport("gdi32")]static extern bool PtInRegion(IntPtr r,int x,int y);
@@ -137,12 +144,19 @@ static partial class Program {
                 TextAt(g,"Кадры PTP   "+a.Frames+"       Масштаб   "+Math.Round(a.Zoom*100)+"%",17,24,394,Color.White);
                 var status=error<0?"вне цели":error+" px";
                 TextAt(g,"До    "+(pre<0?"—":pre.ToString())+"     После    "+status+"     Захват    "+(held?"да":"нет"),17,405,394,error==0?Color.LightGreen:Color.Orange);
-                string cue=left>29?"1 / 3    Кликните A. Не двигая мышь, сделайте сдвиг двумя пальцами, затем pinch.":
-                    left>16?"2 / 3    Кликните в центр B. Отпустите мышь. Повторите сдвиг и pinch. Колесо не трогайте.":
-                    "3 / 3    Начните сдвиг в A, не отпуская пальцы, ведите мышь в B и удерживайте левую кнопку.";
+                string cue=left>26?"1 / 3   Клик A. Двигайте камеру двумя пальцами и одновременно крутите колесо мыши.":
+                    left>13?"2 / 3   В синей A делайте pinch и одновременно двигайте мышь по кругу.":
+                    "3 / 3   В центре B зажмите ЛКМ. Сделайте сдвиг тачпадом, затем отпустите мышь.";
                 TextAt(g,cue,16,23,452,Color.White);
             };
             view.Cover(a);
+            int before=Identity(WindowFromPoint(a.PointToScreen(new Point(175,210))),a.Handle,source);
+            Above(a);
+            Check(Valid()&&Native.SetWindowPos(source,a.Handle,0,0,0,0,0x13));
+            int after=Identity(WindowFromPoint(a.PointToScreen(new Point(175,210))),a.Handle,source);
+            bool desktop=DesktopReceivesInput();
+            File.WriteAllText("visibility.csv","inputDesktop,hitBefore,hitAfter\n"+(desktop?1:0)+","+before+","+after);
+            if(live)Check(desktop&&after==1);
             Check(Valid());
             File.WriteAllText("roles.csv","role,hwnd\nA,"+a.Handle+"\nB,"+source+"\nview,"+view.Handle+"\n");
             var thumb=Register(view,source);

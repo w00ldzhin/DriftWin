@@ -123,6 +123,8 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchDual":Stand(true);break;
+                case "benchOpt1":case "benchOpt2":case "benchOpt3":Occlusion(int.Parse(args[0].Substring(8)));break;
                 case "benchCheck":Board(true,false);break;
                 case "benchBoard":Board(false,false);break;
                 case "benchText":Board(false,true);break;
