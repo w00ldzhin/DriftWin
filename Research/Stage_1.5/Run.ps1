@@ -1,4 +1,4 @@
-param([ValidateSet('recovery','matrix','focus','queue','windows','motion')][string]$Suite='matrix')
+param([ValidateSet('recovery','matrix','focus','queue','windows','motion','optics')][string]$Suite='matrix')
 $ErrorActionPreference='Stop'
 $path=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage15'
 $guard=Join-Path $path 'build/release/guard.exe'

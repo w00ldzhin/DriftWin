@@ -8,8 +8,11 @@ static partial class Program {
     static readonly Color Violet=Color.FromArgb(185,38,220);
     sealed partial class FixtureForm {
         Surface popup;
-        IntPtr Toggle(bool show){
-            if(show){
+        IntPtr Toggle(int mode){
+            if(mode==2){
+                popup.Left=Left+260;popup.Refresh();return popup.Handle;
+            }
+            if(mode==1){
                 popup=new Surface{BackColor=Violet,Bounds=new Rectangle(Left+80,Top,200,48)};
                 popup.Show(this);popup.Refresh();
                 Check(SetProp(popup.Handle,key,Program.Tag));

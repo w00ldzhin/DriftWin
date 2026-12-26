@@ -44,7 +44,7 @@ static partial class Program {
             int Mask(){return edges+8*move+16*click+32*cap+64*order+128*(GetCapture()==Handle?1:0);}
             protected override void WndProc(ref Message m){
                 if(m.Msg==ShowOwned){
-                    m.Result=((FixtureForm)control.FindForm()).Toggle(m.WParam!=Z);return;
+                    m.Result=((FixtureForm)control.FindForm()).Toggle(m.WParam.ToInt32());return;
                 }
                 if(m.Msg==RunWindows){
                     var f=(FixtureForm)control.FindForm();

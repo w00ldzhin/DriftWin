@@ -108,6 +108,7 @@ static partial class Program {
                 else if(args[0]=="queue")Queue();
                 else if(args[0]=="windows")Windows();
                 else if(args[0]=="motion")Motion();
+                else if(args[0]=="optics")Optics();
                 else Fault(args[0]);
             }
             return 0;
