@@ -1,0 +1,11 @@
+{
+  "build": 26100,
+  "monitors": 1,
+  "primaryWidth": 2560,
+  "primaryHeight": 1440,
+  "refreshHz": 240,
+  "systemDpi": 144,
+  "mouseClass": 4,
+  "touchpadUsage": 1,
+  "remoteSession": 0
+}
