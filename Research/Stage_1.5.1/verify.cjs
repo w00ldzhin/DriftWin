@@ -11,7 +11,7 @@ function ranks(a,k){
     return [.5,.95,.99,1].map(p=>sorted[Math.ceil(sorted.length*p)-1]).join('/')
 }
 const guard=read('guard')
-assert.equal(guard.length,31)
+assert.equal(guard.length,32)
 assert(guard.every(g=>g.ok==='true'&&g.clean==='true'&&g.restored==='true'&&g.exit===0))
 console.log('guard ms',ranks(guard,'recoveryMs'))
 const sim=read('../race')
@@ -71,9 +71,16 @@ for(let i=1;i<=3;i++){
     const result=analyze('synthetic',10000000,0,read('smoke'+i+'-frames'),[],read('smoke'+i+'-b'))
     assert.equal(result.exact,39);assert.equal(result.physical,'NOT_TESTED')
 }
-console.log('Archive verified')
 for(const [file,n] of [['bridge',90],['occluded',156],['aperture',216]]){
     const rows=read(file)
     assert.equal(rows.length,n)
+    if(file==='bridge')assert(rows.every(r=>r.nested===r.full))
+    if(file==='occluded'){
+        assert(rows.every(r=>r.nested===r.want&&r.covered===1))
+        assert.equal(count(rows,r=>r.direct===r.want),72)
+    }
+    if(file==='aperture')assert(rows.every(r=>r.nested===-1&&r.direct===-1))
     console.log(file,'no sample',count(rows,r=>r.nested===-1),'correct',count(rows,r=>r.nested===(r.want??r.full)))
 }
+assert.equal(read('visibility')[0].after,-1)
+console.log('Archive verified')

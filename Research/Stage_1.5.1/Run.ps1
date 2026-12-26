@@ -14,6 +14,7 @@ foreach($i in 1..$Repeat){
     $dir=$dirs[0].FullName
     Write-Output $dir
     if($result -or !(Test-Path "$dir/released")){throw "Failed $Test"}
+    if(Test-Path "$dir/blocked"){Write-Warning 'No verified test surface. No samples taken.';break}
     if($Test -in 'Smoke','Physical'){
         node "$PSScriptRoot/analyze.cjs" $dir
         if($LASTEXITCODE){throw 'Trace incomplete'}

@@ -9,15 +9,25 @@ static partial class Program {
         using(var mid=new Surface())
         using(var a=new Surface())
         using(var view=new Glass())
-        using(var log=new StreamWriter("aperture.csv")){
+        using(var log=new StreamWriter("ordered.csv")){
             var origin=new Point(area.X+50,area.Y+48);
             Place(new Point(origin.X+520,origin.Y+180));
             mid.Bounds=new Rectangle(origin.X+30,origin.Y+350,360,196);
             mid.BackColor=Color.Black;mid.Show();
             a.Bounds=new Rectangle(origin,new Size(950,560));
             a.BackColor=view.BackColor=Orange;a.Show();view.Cover(a);
+            Func<int> check=delegate{
+                var hit=WindowFromPoint(a.PointToScreen(new Point(400,240)));
+                return hit==a.Handle?1:hit==view.Handle?2:hit==source?3:hit==mid.Handle?4:hit==Z?0:-1;
+            };
+            int prior=check();
+            Check(Native.SetWindowPos(a.Handle,Z,0,0,0,0,0x13));
+            Application.DoEvents();Check(DwmFlush()==0);
             Check(Valid() && Native.SetWindowPos(source,a.Handle,0,0,0,0,0x13));
             Check(Native.SetWindowPos(mid.Handle,source,0,0,0,0,0x13));
+            int current=check();
+            File.WriteAllText("visibility",String.Join(",",prior,current,Native.IsWindowVisible(a.Handle),Native.GetForegroundWindow()==Z));
+            if(current!=1){File.WriteAllText("blocked","inconclusive");return;}
             IntPtr full=Z,single=Z,nested=Z;
             log.WriteLine("seq,width,step,want,direct,nested,midCovered,sourceCovered,hit,error,applyUs,sinceUs");
             try{
