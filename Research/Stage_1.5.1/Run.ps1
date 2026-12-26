@@ -1,4 +1,4 @@
-param([ValidateSet('Hit','Transfer','Composition','Threshold','Swap','Repair')][string]$Test='Hit',[ValidateRange(1,3)][int]$Repeat=1)
+param([ValidateSet('Hit','Transfer','Composition','Threshold','Swap','Repair','Smoke','Physical')][string]$Test='Smoke',[ValidateRange(1,3)][int]$Repeat=1)
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage151/stage15'
 if(Test-Path "$base/STOP"){throw 'STOP requested'}
@@ -13,5 +13,9 @@ foreach($i in 1..$Repeat){
     $dir=$dirs[0].FullName
     Write-Output $dir
     if($result -or !(Test-Path "$dir/released")){throw "Failed $Test"}
+    if($Test -in 'Smoke','Physical'){
+        node "$PSScriptRoot/analyze.cjs" $dir
+        if($LASTEXITCODE){throw 'Trace incomplete'}
+    }
     if(Test-Path "$base/STOP"){break}
 }
