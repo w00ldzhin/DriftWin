@@ -106,6 +106,7 @@ static partial class Program {
                 child=(IntPtr)long.Parse(ids[2]);
                 if(args[0].StartsWith("bench"))Bench(args[0]);
                 else if(args[0]=="queue")Queue();
+                else if(args[0]=="windows")Windows();
                 else Fault(args[0]);
             }
             return 0;
