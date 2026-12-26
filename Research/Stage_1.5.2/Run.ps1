@@ -1,4 +1,4 @@
-param([ValidateSet('Edit','Layers','Close','Physical','Smoke')][string]$Test='Smoke',[ValidateRange(1,3)][int]$Repeat=1)
+param([ValidateSet('Edit','Layers','Burst','Close','Physical','Smoke')][string]$Test='Smoke',[ValidateRange(1,3)][int]$Repeat=1)
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage152/stage15'
 if(Test-Path "$base/STOP"){throw 'STOP requested'}
@@ -6,7 +6,7 @@ if($Test -eq 'Physical' -and $Repeat -ne 1){throw 'Run the manual test once at a
 foreach($i in 1..$Repeat){
     $before=[datetime]::UtcNow
     if($Test -eq "Close"){$mode="close"}else{$mode="bench$Test"}
-    if($Test -in 'Edit','Layers'){$mode+=$i}
+    if($Test -in 'Edit','Layers','Burst'){$mode+=$i}
     & "$base/build/release/guard152.exe" $mode
     $result=$LASTEXITCODE
     $dirs=@(Get-ChildItem $base -Directory -Filter 'Drift15-*' | Where-Object CreationTimeUtc -GE $before)

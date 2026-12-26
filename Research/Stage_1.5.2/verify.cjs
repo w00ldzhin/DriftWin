@@ -56,3 +56,10 @@ assert.equal(crash.length,42)
 assert.ok(crash.every(r=>r.alive===+(r.step<4)&&r.exit===(r.alive?0:63)))
 for(const a of group(crash,r=>r.run))console.log('crash',a.map(r=>r.color).join(''))
 console.log('focus',layers.filter(r=>r.phase==='focus'&&r.step%2===r.slot&&r.focused).length,'/48')
+for(const b of [0,1]){
+ const samples=data('burst').filter(r=>r.bridge===b)
+ assert.equal(samples.length,240)
+ const blocks=samples.filter(r=>r.step===39)
+ console.log('burst',b,'Z',sum(samples,'adjacent'),'of',samples.length,'content/submit/flush',stats(samples.map(r=>r.contentUs)),stats(samples.map(r=>r.submitUs)),stats(samples.map(r=>r.flushUs)),
+ 'CPU',stats(blocks.map(r=>100*r.cpuUs/r.totalUs)),'RAM',stats(blocks.map(r=>r.working/1048576)),'ms/step',stats(blocks.map(r=>r.totalUs/40000)))
+}

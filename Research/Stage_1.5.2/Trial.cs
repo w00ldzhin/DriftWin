@@ -107,6 +107,8 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchBurst1":case "benchBurst2":case "benchBurst3":
+                    Burst(int.Parse(args[0].Substring(10)));break;
                 case "benchLayers1":case "benchLayers2":case "benchLayers3":
                     Layers(int.Parse(args[0].Substring(11)));break;
                 case "close":Crash();break;
