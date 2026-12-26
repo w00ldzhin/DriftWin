@@ -1,4 +1,4 @@
-param([ValidateSet('recovery','matrix','focus','queue','windows','motion','optics')][string]$Suite='matrix')
+param([ValidateSet('recovery','extra','matrix','focus','queue','windows','motion','optics')][string]$Suite='matrix')
 $ErrorActionPreference='Stop'
 $path=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage15'
 $guard=Join-Path $path 'build/release/guard.exe'
@@ -8,6 +8,7 @@ New-Item -ItemType Directory -Path $batch | Out-Null
 Write-Output $batch
 $modes=switch($Suite){
     recovery { @('normal','panic','hang','kill','exception','composition','stale','close')*3 }
+    extra { @('captureKill','unhandled')*3 }
     matrix {'benchA','benchB','benchC','benchB','benchC','benchA','benchC','benchA','benchB'}
     focus {'benchB','benchD','benchD','benchB','benchB','benchD'}
     default {@($Suite)*3}

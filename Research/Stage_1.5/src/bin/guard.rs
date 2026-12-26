@@ -151,7 +151,7 @@ fn main() {
     };
     let done = wait(deadline, || {
         aborted = root.join("STOP").exists() || (!app.alive() && mode != "close");
-        aborted || !worker.alive() || (mode == "kill" && exists("moved"))
+        aborted || !worker.alive() || (matches!(mode, "kill" | "captureKill") && exists("moved"))
     });
     let forced = worker.alive();
     worker.end();
@@ -176,6 +176,8 @@ fn main() {
     let clean = wait(1500, || !app.alive());
     let expected = match mode {
         "kill" => done && forced && exists("moved"),
+        "captureKill" => done && forced && exists("moved") && exists("held"),
+        "unhandled" => status == 53,
         "hang" => !done && forced && exists("moved"),
         "panic" => status == 101,
         "exception" => status == 51,

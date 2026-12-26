@@ -58,6 +58,7 @@ static partial class Program {
                 if(File.Exists("cancel") && !File.Exists("released")){
                     IntPtr h=GetCapture();
                     if(h!=Z && Native.Owned(h,Process.GetCurrentProcess().Id)){
+                        if(h==f.button.Handle)File.WriteAllText("held","");
                         SendMessage(h,31,Z,Z);
                         if(GetCapture()!=Z)ReleaseCapture();
                     }
@@ -77,10 +78,24 @@ static partial class Program {
     static void Fault(string mode){
         var home=Native.Rect(source);
         Place(new Point(home.X+92,home.Y+52));
+        if(mode=="captureKill"){
+            Check(Send(Begin+2,Z,Z)==1);
+            Send(513,Tag,Pack(new Point(80,25)));
+            Check(Native.Captured(source,owner.Id));
+        }
         File.WriteAllText("moved","");
         switch(mode){
             case "normal":break;
-            case "hang":case "kill":System.Threading.Thread.Sleep(20000);break;
+            case "hang":case "kill":case "captureKill":System.Threading.Thread.Sleep(20000);break;
+            case "unhandled":
+                // A terminal handler avoids interactive crash UI in this worker.
+                AppDomain.CurrentDomain.UnhandledException+=delegate(object sender,UnhandledExceptionEventArgs args){
+                    Environment.Exit(args.IsTerminating?53:54);
+                };
+                var t=new System.Threading.Thread(new System.Threading.ThreadStart(delegate{
+                    throw new InvalidOperationException("test thread");
+                }));
+                t.Start();t.Join(1500);return;
             case "close":
                 File.WriteAllText("close","");Check(owner.WaitForExit(1500)&&!Valid());break;
             case "composition":

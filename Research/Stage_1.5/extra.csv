@@ -1,0 +1,7 @@
+mode,elapsedMs,exit,forced,moved,restored,gone,recoveryMs,clean,ok
+captureKill,1969,1,true,true,true,false,54,true,true
+unhandled,1387,53,false,true,true,false,32,true,true
+captureKill,1494,1,true,true,true,false,32,true,true
+unhandled,801,53,false,true,true,false,32,true,true
+captureKill,482,1,true,true,true,false,42,true,true
+unhandled,473,53,false,true,true,false,42,true,true
