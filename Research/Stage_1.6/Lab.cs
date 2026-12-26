@@ -24,6 +24,7 @@ static partial class Program {
         Check(area.Width>1020&&area.Height>620);
         using(var a=new Field())
         using(var view=new Glass())
+        using(var cross=new Glass())
         using(var w=new StreamWriter("scene.csv")){
             a.Bounds=new Rectangle(area.X+(area.Width-1000)/2,area.Y+(area.Height-580)/2,1000,580);
             a.Show();Check(SetProp(a.Handle,key,One));
@@ -45,11 +46,21 @@ static partial class Program {
                 string cue=aim?(stage<0?"Поставьте мышь в центр B. На каждый новый номер один клик.":(stage+1)+" / 20     "+names[stage%5]+"    "+new[]{25,50,100,150}[stage/5]+"%     Один клик в центре B"):
                     stage==0?"Клик A → наведите на центр B без клика. В B сделайте сдвиг и pinch.":stage==1?
                     "Клик в центре B. Оставьте мышь. Повторите сдвиг и pinch.":"B с подпиской. Ещё раз сдвиг и pinch без колеса.";
+                if(aim&&stage>=0)g.FillRectangle(stage%2==0?Brushes.DarkCyan:Brushes.DarkSlateBlue,15,447,955,59);
                 TextAt(g,cue,22,28,463,Color.White);
                 TextAt(g,aim?"Курсор держите неподвижно. Тачпад не трогайте.":"В B держите курсор на белой точке. Между жестами отпускайте пальцы.",17,29,520,Color.PaleGreen);
                 g.DrawLine(Pens.White,595,65,595,83);g.DrawLine(Pens.White,595,414,595,433);
             };
             view.Cover(a);var thumb=Register(view,source);
+            if(aim){
+                File.WriteAllText("fixed","");
+                cross.BackColor=Color.Yellow;
+                cross.Bounds=new Rectangle(center.X-14,center.Y-14,29,29);
+                var ring=new Region(cross.ClientRectangle);ring.Exclude(new Rectangle(3,3,23,23));
+                cross.Region=ring;
+                Check(Native.SetLayeredWindowAttributes(cross.Handle,0,255,2));
+                cross.Show(view);Application.DoEvents();
+            }
             bool opt=false,sub=false,bound=false;
             try{
                 Draw(thumb,PathAt(10,0),"default");Check(DwmFlush()==0);

@@ -29,6 +29,7 @@ if(require.main===module){
  if(!guard.endsWith(',true,true')||!rows.length)throw Error('trace')
  const ms=q=>Math.round((q-start)*1000/hz)
  const events=['a','b'].flatMap((s,i)=>parse(read(s+'.csv')).map(e=>({...e,role:i+1,time:ms(e.qpc)}))).sort((a,b)=>a.qpc-b.qpc)
+ const raw=fs.existsSync(path.join(dir,'edges.csv'))?parse('qpc,button\n'+read('edges.csv')):null
  const quant=a=>[.5,.95,.99,1].map(q=>a.sort((x,y)=>x-y)[Math.ceil(a.length*q)-1])
  const result={mode,guard,frames:rows.length,placementUs:quant(rows.map(r=>Math.round(1e6*(r.commit-r.begin)/hz))),
   eventAgeMs:quant(events.filter(e=>e.event>=512&&e.event<=526).map(e=>e.age)),
@@ -45,6 +46,8 @@ if(require.main===module){
   }
   if(mode==='pad')result.groups.push({stage,totals})
   else result.groups.push({stage,n:clicks.length,ups:list.filter(e=>e.event===514).length,
+    raw:raw?.filter(e=>e.qpc>=frames[0].begin&&e.qpc<(rows[frames.at(-1).id]?.begin||Infinity)).map(e=>[ms(e.qpc),e.button]),
+    edges:list.filter(e=>[513,514].includes(e.event)).map(e=>[e.time,e.role,e.event,e.device,e.origin,e.focus,e.capture]),
     ...(clicks.length?{ms:clicks[0].time,...score(rows,clicks[0],hz)}:{status:'missing'})})
  }
  fs.writeFileSync(out,JSON.stringify(result,null,2)+'\n')

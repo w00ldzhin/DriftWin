@@ -65,11 +65,21 @@ static partial class Program {
     }
     static readonly Color Orange=Color.FromArgb(223,123,17);
     sealed partial class Target:Surface{
+        [DllImport("user32",EntryPoint="GetRawInputData")]static extern uint RawMouse(IntPtr h,uint code,[Out]byte[] data,ref uint n,uint header);
+        void ButtonEdge(ref Message msg){
+            if(msg.Msg!=255||recorder==null||!live||!recorder.Scope(Unpack(Native.GetMessagePos())))return;
+            uint n=48;
+            var data=new byte[n];
+            if(RawMouse(msg.LParam,0x10000003,data,ref n,24)!=48||BitConverter.ToUInt32(data,0)!=0)return;
+            int edge=data[28]&3;
+            if(edge!=0)File.AppendAllText("edges.csv",Now()+","+edge+"\n");
+        }
         partial void Observe(ref Message m,ref bool done);
         protected override void WndProc(ref Message m){
             if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg==ControlCase){m.Result=ControlAction(m.WParam.ToInt32(),m.LParam);return;}
             if(m.Msg==0x8456){m.Result=RegisterTouchpadCapableThread(m.WParam!=Z)?One:Z;return;}
+            ButtonEdge(ref m);
             bool done=false;Observe(ref m,ref done);
             if(!done)base.WndProc(ref m);
         }
@@ -108,6 +118,7 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchCompare1":case "benchCompare2":case "benchCompare3":Compare(int.Parse(args[0].Substring(12)));break;
                 case "benchSmoke":Stand(false);break;
                 case "benchPad":Lab(false);break;
                 case "benchAim":Lab(true);break;
