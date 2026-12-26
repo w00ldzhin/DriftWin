@@ -43,6 +43,9 @@ static partial class Program {
             }
             int Mask(){return edges+8*move+16*click+32*cap+64*order+128*(GetCapture()==Handle?1:0);}
             protected override void WndProc(ref Message m){
+                if(m.Msg==ShowOwned){
+                    m.Result=((FixtureForm)control.FindForm()).Toggle(m.WParam!=Z);return;
+                }
                 if(m.Msg==RunWindows){
                     var f=(FixtureForm)control.FindForm();
                     f.BeginInvoke(new Action(f.Scenarios));return;
@@ -89,7 +92,7 @@ static partial class Program {
         var props=new Native.Thumb{dest=Native.Raw(r),flags=29,visible=1,opacity=255,client=1};
         Check(Native.DwmUpdateThumbnailProperties(thumb,ref props)==0);
     }
-    static int MarkerMatch(Surface host,Rectangle dest){
+    static int MarkerMatch(Surface host,Rectangle dest,Color color){
         var spot=host.PointToScreen(new Point(dest.Left+dest.Width/2,dest.Top+dest.Height/9));
         if(WindowFromPoint(spot)!=host.Handle)return -1;
         var dc=Native.GetDC(Z);
@@ -97,7 +100,7 @@ static partial class Program {
         try{
             uint rgb=Native.GetPixel(dc,spot.X,spot.Y);
             if(rgb==uint.MaxValue || WindowFromPoint(spot)!=host.Handle)return -1;
-            return rgb==(uint)(Marker.R+256*Marker.G+65536*Marker.B)?1:0;
+            return rgb==(uint)(color.R+256*color.G+65536*color.B)?1:0;
         } finally{Native.ReleaseDC(Z,dc);}
     }
     static void Bench(string mode){
@@ -170,7 +173,7 @@ static partial class Program {
                         long flush=-1;int mark=-2;
                         if(j%4==3){
                             long b=Now();Check(DwmFlush()==0);flush=Us(b);
-                            mark=MarkerMatch(host,dest);
+                            mark=MarkerMatch(host,dest,Marker);
                         }
                         if(fast==0)System.Threading.Thread.Sleep(8);
                         if(j==n-1)proc.Refresh();

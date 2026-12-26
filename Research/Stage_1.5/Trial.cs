@@ -107,6 +107,7 @@ static partial class Program {
                 if(args[0].StartsWith("bench"))Bench(args[0]);
                 else if(args[0]=="queue")Queue();
                 else if(args[0]=="windows")Windows();
+                else if(args[0]=="motion")Motion();
                 else Fault(args[0]);
             }
             return 0;
