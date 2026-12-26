@@ -1,0 +1,80 @@
+{
+  "mode": "physical",
+  "frames": 1282,
+  "preMiss": 43,
+  "postMiss": 0,
+  "down": 1,
+  "intercepted": 0,
+  "pairs": 1,
+  "cancelled": 0,
+  "orphanUp": 0,
+  "unpaired": 0,
+  "exact": 0,
+  "wrong": 0,
+  "uncertain": 64,
+  "maxError": 0,
+  "wheelB": 0,
+  "pointerA": 3955,
+  "pointerB": 0,
+  "touchpadA": 3955,
+  "touchpadB": 0,
+  "unknownPointer": 0,
+  "crossings": 1,
+  "unknownStarts": 0,
+  "rawA": {
+    "mouse": 319,
+    "padHid": 3626,
+    "noHandle": 178
+  },
+  "rawB": {
+    "padHid": 2038,
+    "mouse": 535
+  },
+  "zoomA": false,
+  "panA": false,
+  "heldMotion": 61,
+  "phases": [
+    {
+      "clickA": 2,
+      "clickB": 0,
+      "wheelB": 0,
+      "ptpFrames": 0,
+      "rawPadB": 0,
+      "newInB": 0,
+      "heldFromA": 0
+    },
+    {
+      "clickA": 1,
+      "clickB": 0,
+      "wheelB": 0,
+      "ptpFrames": 531,
+      "rawPadB": 0,
+      "newInB": 0,
+      "heldFromA": 0
+    },
+    {
+      "clickA": 0,
+      "clickB": 1,
+      "wheelB": 0,
+      "ptpFrames": 1443,
+      "rawPadB": 2038,
+      "newInB": 0,
+      "heldFromA": 68
+    }
+  ],
+  "physical": "INCOMPLETE",
+  "hitConfirmed": 221,
+  "hitOther": 2,
+  "hitGlass": 0,
+  "holes": 160,
+  "aligned": 221,
+  "adjacent": 0,
+  "hitStatus": "CHECK_COUNTS",
+  "guard": true,
+  "ptpRegistered": "True",
+  "pad": "pad down=8 updates=3943 up=6 two=1974 ended=3 lost=0 errors=0 typeErrors=0",
+  "rawRegistered": [
+    "True",
+    "True"
+  ]
+}
