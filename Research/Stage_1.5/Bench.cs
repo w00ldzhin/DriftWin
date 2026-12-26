@@ -32,7 +32,7 @@ static partial class Program {
     }
     const int Begin=0x8460, End=0x8461;
     sealed partial class FixtureForm {
-        sealed class Receiver:NativeWindow {
+        sealed partial class Receiver:NativeWindow {
             Button control;
             int edges,move,click,cap,order;
             bool live;
@@ -41,7 +41,9 @@ static partial class Program {
                 AssignHandle(button.Handle);
                 button.Click+=delegate{if(live)click++;};
             }
+            int Mask(){return edges+8*move+16*click+32*cap+64*order+128*(GetCapture()==Handle?1:0);}
             protected override void WndProc(ref Message m){
+                if(Inspect(ref m))return;
                 if(m.Msg==Begin+2){
                     control.FindForm().Activate();
                     m.Result=control.Focus() && Native.GetForegroundWindow()==control.FindForm().Handle ? Program.Tag : Z;
@@ -53,13 +55,13 @@ static partial class Program {
                 }
                 if(m.Msg==End){
                     live=false;
-                    m.Result=(IntPtr)(edges+8*move+16*click+32*cap+64*order+128*(GetCapture()==Handle?1:0));
+                    m.Result=(IntPtr)Mask();
                     return;
                 }
                 if(live){
                     if(m.Msg==513){if(edges!=0)order=1;edges|=1;}
                     if(m.Msg==512 && (m.WParam.ToInt64()&1)!=0){if(edges!=1)order=1;move=1;}
-                    if(m.Msg==514){if(edges!=1)order=1;edges|=2;}
+                    if(m.Msg==514){if((edges&3)!=1)order=1;edges|=2;}
                     if(m.Msg==31)edges|=4;
                 }
                 base.WndProc(ref m);

@@ -104,7 +104,9 @@ static partial class Program {
                 owner=Process.GetProcessById(int.Parse(ids[0]));source=(IntPtr)long.Parse(ids[1]);
                 Checkpoint();
                 child=(IntPtr)long.Parse(ids[2]);
-                if(args[0].StartsWith("bench"))Bench(args[0]);else Fault(args[0]);
+                if(args[0].StartsWith("bench"))Bench(args[0]);
+                else if(args[0]=="queue")Queue();
+                else Fault(args[0]);
             }
             return 0;
         } catch(ApplicationException){return 51;}
