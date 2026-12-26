@@ -2,6 +2,7 @@ param([ValidateSet('Hit','Transfer','Composition','Threshold','Swap','Repair','S
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage151/stage15'
 if(Test-Path "$base/STOP"){throw 'STOP requested'}
+if($Test -eq 'Physical' -and $Repeat -ne 1){throw 'Run the manual test once at a time'}
 foreach($i in 1..$Repeat){
     $before=[datetime]::UtcNow
     $mode="bench$Test"

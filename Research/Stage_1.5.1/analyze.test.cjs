@@ -13,4 +13,13 @@ assert.equal(run([down,up],[frame],'synthetic').physical,'NOT_TESTED')
 assert.equal(run([down,{...up,event:533}]).cancelled,1)
 assert.equal(run([]).physical,'INCOMPLETE')
 assert.equal(run([{...down,event:522}]).wheelB,1)
-console.log('9 analysis tests passed')
+const f1={...frame,commit:14000,ptp:2,gesture:1,startInB:0}
+const f2={...frame,commit:15000,ptp:5,gesture:1,startInB:0,held:1}
+const f3={...frame,commit:16000,ptp:7,gesture:2,startInB:1}
+const f4={...frame,commit:28000,ptp:9,gesture:3,startInB:0,held:1}
+const phases=run([],[f1,f2,f3,f4]).phases
+assert.equal(phases[1].newInB,1)
+assert.equal(phases[2].newInB,0)
+assert.equal(phases[2].heldFromA,1)
+assert.equal(run([down,up],[{...frame,hit:1,post:-1,pre:10}]).physical,'REVIEW')
+console.log('13 analysis tests passed')

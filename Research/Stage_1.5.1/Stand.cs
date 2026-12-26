@@ -28,7 +28,7 @@ static partial class Program {
         public Pad Pad;
         public double X,Y,Zoom=.75;
         double cx,cy,dist;
-        public int Frames,Gesture;
+        public int Frames,Gesture,StartInB=-1;
         public void Motion(Point a,Point b,Point unused){
             double x=(a.X+b.X)/2.0,y=(a.Y+b.Y)/2.0;
             double d=Math.Sqrt(Math.Pow(a.X-b.X,2)+Math.Pow(a.Y-b.Y,2));
@@ -36,7 +36,14 @@ static partial class Program {
                 Zoom=Math.Min(1.12,Math.Max(.4,Zoom*d/dist));
                 X=Math.Max(-52,Math.Min(52,X+(x-cx)*.10));
                 Y=Math.Max(-48,Math.Min(48,Y+(y-cy)*.10));
-            }else Gesture++;
+            }else{
+                Gesture++;
+                var msg=Unpack(Native.GetMessagePos());
+                var local=PointToClient(msg);
+                IntPtr recipient=WindowFromPoint(msg);
+                StartInB=Projection().Contains(local)&&recipient==source?1:
+                    new Rectangle(24,106,320,258).Contains(local)&&recipient==Handle?0:-1;
+            }
             cx=x;cy=y;dist=d;Frames++;
         }
         public void Reset(){dist=0;}
@@ -103,7 +110,7 @@ static partial class Program {
                 a.Input=new Recorder(a.Handle,source,a.Handle,live);
                 var pad=new Pad{Report=delegate(string ignored){},Sample=a.Motion,Reset=a.Reset};
                 if(live && ptp)a.Pad=pad;
-                frames.WriteLine("id,begin,commit,flush,left,top,width,height,bx,by,hit,pre,post,held,focus,ptp,gesture");
+                frames.WriteLine("id,begin,commit,flush,left,top,width,height,bx,by,hit,pre,post,held,focus,ptp,gesture,startInB");
                 long lastPaint=-1000;int seq=0;var prev=Rectangle.Empty;
                 Point lastPoint=new Point(-1,-1);
                 bool lastHeld=false;
@@ -143,6 +150,7 @@ static partial class Program {
                     }
                     a.Region=region;
                     Draw(thumb,dest,"default");
+                    r=Native.Rect(source);
                     var control=new Point(r.X+24,r.Y+24);
                     if(WindowFromPoint(control)==source && Native.GetForegroundWindow()==source){
                         Check(Native.SetWindowPos(a.Handle,Z,0,0,0,0,0x13));
@@ -152,7 +160,7 @@ static partial class Program {
                     error=target && (hit==2||held)?Math.Max(Math.Abs(pt.X-r.X-goal.X),Math.Abs(pt.Y-r.Y-goal.Y)):-1;
                     long commit=Now();
                     if(!live)Check(DwmFlush()==0);
-                    frames.WriteLine(String.Join(",",++seq,start,commit,live?0:Now(),dest.X,dest.Y,dest.Width,dest.Height,r.X-origin.X,r.Y-origin.Y,hit,pre,error,held?1:0,Identity(info.focus,a.Handle,source),a.Frames,a.Gesture));
+                    frames.WriteLine(String.Join(",",++seq,start,commit,live?0:Now(),dest.X,dest.Y,dest.Width,dest.Height,r.X-origin.X,r.Y-origin.Y,hit,pre,error,held?1:0,Identity(info.focus,a.Handle,source),a.Frames,a.Gesture,a.StartInB));
                     if(!live && error==0){
                         foreach(int msg in new[]{513,512,514})Check(Ask(SmokeEdge,(IntPtr)msg,Pack(pt))==One);
                     }

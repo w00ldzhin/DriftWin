@@ -1,0 +1,61 @@
+{
+  "mode": "synthetic",
+  "frames": 13,
+  "preMiss": 13,
+  "postMiss": 0,
+  "down": 13,
+  "intercepted": 0,
+  "pairs": 13,
+  "cancelled": 0,
+  "orphanUp": 0,
+  "unpaired": 0,
+  "exact": 39,
+  "wrong": 0,
+  "uncertain": 0,
+  "maxError": 0,
+  "wheelB": 0,
+  "pointerA": 0,
+  "pointerB": 0,
+  "rawA": {},
+  "rawB": {},
+  "zoomA": false,
+  "panA": false,
+  "heldMotion": 0,
+  "phases": [
+    {
+      "clickA": 0,
+      "clickB": 13,
+      "wheelB": 0,
+      "ptpFrames": 0,
+      "rawPadB": 0,
+      "newInB": 0,
+      "heldFromA": 0
+    },
+    {
+      "clickA": 0,
+      "clickB": 0,
+      "wheelB": 0,
+      "ptpFrames": 0,
+      "rawPadB": 0,
+      "newInB": 0,
+      "heldFromA": 0
+    },
+    {
+      "clickA": 0,
+      "clickB": 0,
+      "wheelB": 0,
+      "ptpFrames": 0,
+      "rawPadB": 0,
+      "newInB": 0,
+      "heldFromA": 0
+    }
+  ],
+  "physical": "NOT_TESTED",
+  "guard": true,
+  "ptpRegistered": "True",
+  "pad": "pad down=0 updates=0 up=0 two=0 ended=0 lost=0 errors=0 typeErrors=0",
+  "rawRegistered": [
+    "True",
+    "True"
+  ]
+}

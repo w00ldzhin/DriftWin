@@ -11,15 +11,18 @@ function analyze(mode,freq,start,frames,a,b){
     const result={mode,frames:frames.length,preMiss:0,postMiss:0,down:0,intercepted:0,pairs:0,
         cancelled:0,orphanUp:0,unpaired:0,exact:0,wrong:0,uncertain:0,maxError:0,wheelB:0,
         pointerA:0,pointerB:0,rawA:{},rawB:{},zoomA:false,panA:false,heldMotion:0,
-        phases:[0,1,2].map(()=>({clickA:0,clickB:0,wheelB:0,ptpFrames:0,rawPadB:0})),
+        phases:[0,1,2].map(()=>({clickA:0,clickB:0,wheelB:0,ptpFrames:0,rawPadB:0,newInB:0,heldFromA:0})),
         physical:scripted?'NOT_TESTED':'INCOMPLETE'}
     const phase=t=>result.phases[t-start<13*freq?0:t-start<26*freq?1:2]
-    let last=0
+    let last=0,gesture=0
     for(const f of frames){
         if(f.pre>0)result.preMiss++
         if(f.pre>=0&&f.post!==0)result.postMiss++
         if(f.ptp>last){
             phase(f.commit).ptpFrames+=f.ptp-last
+            if(f.gesture>gesture && f.startInB===1)phase(f.commit).newInB++
+            if(f.held && f.startInB===0)phase(f.commit).heldFromA++
+            gesture=f.gesture
             if(f.held)result.heldMotion++
             if(phase(f.commit)===result.phases[0]){
                 if(Math.abs(f.width-270)>4)result.zoomA=true
@@ -71,8 +74,8 @@ function analyze(mode,freq,start,frames,a,b){
     if(!scripted){
         const [first,second,third]=result.phases
         const observed=first.clickA && result.panA && result.zoomA && second.clickB &&
-            second.ptpFrames && third.ptpFrames && result.heldMotion && result.pairs && result.exact
-        if(result.wrong||result.intercepted||result.wheelB||result.orphanUp||result.unpaired||result.cancelled)
+            second.newInB && third.heldFromA && result.pairs && result.exact
+        if(result.wrong||result.postMiss||result.intercepted||result.wheelB||result.orphanUp||result.unpaired||result.cancelled)
             result.physical='REVIEW'
         else if(observed && !result.uncertain)result.physical='SCENARIO_OBSERVED'
     }
