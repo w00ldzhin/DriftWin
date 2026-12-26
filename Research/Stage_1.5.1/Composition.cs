@@ -45,7 +45,7 @@ static partial class Program {
         try{
             var rgb=Native.GetPixel(dc,p.X,p.Y);
             if(rgb==uint.MaxValue||WindowFromPoint(p)!=host.Handle)return -1;
-            var colors=new[]{Blue,Green,Purple,Color.Black};
+            var colors=new[]{Blue,Green,Purple,Color.Black,Orange};
             for(int i=0;i<colors.Length;i++){
                 var c=colors[i];
                 int delta=Math.Max(Math.Abs((int)(rgb&255)-c.R),Math.Max(Math.Abs((int)((rgb>>8)&255)-c.G),Math.Abs((int)((rgb>>16)&255)-c.B)));

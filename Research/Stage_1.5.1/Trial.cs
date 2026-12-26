@@ -107,6 +107,8 @@ static partial class Program {
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
                 case "benchHit": HitTest();break;
+                case "benchThreshold1":case "benchThreshold2":case "benchThreshold3":
+                    Threshold(int.Parse(args[0].Substring(14)));break;
                 case "benchComposition1":case "benchComposition2":case "benchComposition3":
                     Composition(int.Parse(args[0].Substring(16)));break;
                 case "benchTransfer1":case "benchTransfer2":case "benchTransfer3":
