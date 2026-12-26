@@ -1,0 +1,26 @@
+B n 320 CPU% 21.0 Hz 28.6 RSSMiB 30.1 p50us 1836 ok 319 load 6 26/41/41/41 6/30/30/30 26/1149/1149/1149
+D n 320 CPU% 18.2 Hz 33.0 RSSMiB 29.9 p50us 1503 ok 320 load 14 30/50/50/50 7/23/23/23 26/1148/1148/1148
+D n 320 CPU% 16.7 Hz 35.6 RSSMiB 29.9 p50us 1324 ok 320 load 13 26/49/49/49 5/9/9/9 30/34/34/34
+B n 320 CPU% 17.9 Hz 36.3 RSSMiB 29.9 p50us 1288 ok 318 load 13 27/44/44/44 6/38/38/38 27/1148/1148/1148
+B n 320 CPU% 13.3 Hz 40.0 RSSMiB 29.9 p50us 1181 ok 319 load 12 15/48/48/48 4/8/8/8 28/38/38/38
+D n 320 CPU% 16.7 Hz 29.3 RSSMiB 31.3 p50us 1722 ok 320 load 15 36/50/50/50 5/28/28/28 28/1148/1148/1148
+B N 960 sent triples 960 D/M/U/cap/click/orderErr/stuck 960 960 960 960 957 0 0 exact 960 raised 3 outside ok 959 marker 1/0/NA 240 0 0
+placeUs 1401/4153/7697/35212
+routeUs 4050/13340/23369/79329
+sendUs 3258/12509/33363/115709
+flushUs 12166/25279/43423/44650
+cycleUs 29986/63172/108337/232768
+fast 0 loop 31252/78374/111273/232768 first/total 24 480 continuing N/hit/exact/<=1/error 456 456 0 174 2/3/3/3
+width: maxError/hits 90:1/57 180:1/57 225:2/57 270:2/57 360:2/57 409:2/57 540:3/57 720:3/57
+fast 1 loop 9837/48421/65808/208774 first/total 24 480 continuing N/hit/exact/<=1/error 456 0 0 0 -
+width: maxError/hits 90:-/0 180:-/0 225:-/0 270:-/0 360:-/0 409:-/0 540:-/0 720:-/0
+D N 960 sent triples 960 D/M/U/cap/click/orderErr/stuck 960 960 960 960 960 0 0 exact 960 raised 0 outside ok 960 marker 1/0/NA 240 0 0
+placeUs 1496/4279/10681/52370
+routeUs 4545/14333/24698/103872
+sendUs 3567/13818/36288/202764
+flushUs 12537/26080/41732/46673
+cycleUs 30687/63208/110555/345003
+fast 0 loop 31556/78271/123926/345003 first/total 24 480 continuing N/hit/exact/<=1/error 456 456 0 174 2/3/3/3
+width: maxError/hits 90:1/57 180:1/57 225:2/57 270:2/57 360:2/57 409:2/57 540:3/57 720:3/57
+fast 1 loop 11022/52178/88454/308168 first/total 24 480 continuing N/hit/exact/<=1/error 456 0 0 0 -
+width: maxError/hits 90:-/0 180:-/0 225:-/0 270:-/0 360:-/0 409:-/0 540:-/0 720:-/0

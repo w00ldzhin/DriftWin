@@ -33,13 +33,20 @@ static partial class Program {
     const int Begin=0x8460, End=0x8461;
     sealed partial class FixtureForm {
         sealed class Receiver:NativeWindow {
+            Button control;
             int edges,move,click,cap,order;
             bool live;
             public Receiver(Button button){
+                control=button;
                 AssignHandle(button.Handle);
                 button.Click+=delegate{if(live)click++;};
             }
             protected override void WndProc(ref Message m){
+                if(m.Msg==Begin+2){
+                    control.FindForm().Activate();
+                    m.Result=control.Focus() && Native.GetForegroundWindow()==control.FindForm().Handle ? Program.Tag : Z;
+                    return;
+                }
                 if(m.Msg==Begin){
                     live=true;edges=move=click=cap=order=0;
                     m.Result=TagValue();return;
@@ -98,6 +105,7 @@ static partial class Program {
             var screen=Screen.PrimaryScreen.WorkingArea;
             Check(screen.Width>=864 && screen.Height>=512);
             host.Bounds=new Rectangle(screen.X+(screen.Width-864)/2,screen.Y+(screen.Height-512)/2,864,512);
+            if(mode=="benchD")File.WriteAllText("focus",Send(Begin+2,Z,Z).ToString());
             host.BackColor=Color.Black;host.Show();
             if(split){
                 display.Bounds=host.Bounds;

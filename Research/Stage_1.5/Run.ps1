@@ -1,4 +1,4 @@
-param([ValidateSet('recovery','matrix','queue','windows','motion')][string]$Suite='matrix')
+param([ValidateSet('recovery','matrix','focus','queue','windows','motion')][string]$Suite='matrix')
 $ErrorActionPreference='Stop'
 $path=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage15'
 $guard=Join-Path $path 'build/release/guard.exe'
@@ -9,28 +9,24 @@ Write-Output $batch
 $modes=switch($Suite){
     recovery { @('normal','panic','hang','kill','exception','composition','stale','close')*3 }
     matrix {'benchA','benchB','benchC','benchB','benchC','benchA','benchC','benchA','benchB'}
+    focus {'benchB','benchD','benchD','benchB','benchB','benchD'}
     default {@($Suite)*3}
 }
 Set-Content "$batch/plan" -Value $modes
 $job=$null
-if($Suite -eq 'matrix'){
+if($Suite -in 'matrix','focus'){
     $job=Start-Job -ArgumentList $batch -ScriptBlock {
         param($batch)
         $ErrorActionPreference='Stop'
-        $prefix='Win32_PerfFormattedData_GPUPerformanceCounters_'
+        $cpu=[System.Diagnostics.PerformanceCounter]::new('Processor','% Processor Time','_Total')
+        $null=$cpu.NextValue()
         $deadline=[datetime]::UtcNow.AddMinutes(9)
         while(!(Test-Path "$batch/done") -and [datetime]::UtcNow -lt $deadline){
             $from=[datetime]::UtcNow.Ticks
-            $cpu=(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -OperationTimeoutSec 4).PercentProcessorTime
-            $ids=@(Get-Process -Name Trial,dwm -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
-            $engine=Get-CimInstance ($prefix+'GPUEngine') -OperationTimeoutSec 4
-            $mem=Get-CimInstance ($prefix+'GPUProcessMemory') -OperationTimeoutSec 4
-            $own='^pid_('+($ids -join '|')+')_'
-            $peak=($engine | Where-Object Name -Match $own | Measure-Object UtilizationPercentage -Maximum).Maximum
-            $vram=($mem | Where-Object Name -Match $own | Measure-Object DedicatedUsage -Sum).Sum
-            $total=($engine | Measure-Object UtilizationPercentage -Maximum).Maximum
-            [pscustomobject]@{from=$from;until=[datetime]::UtcNow.Ticks;cpu=$cpu;maxEngine=$total;maxDwmTrial=$peak;dedicatedDwmTrial=$vram} | Export-Csv "$batch/load.csv" -NoTypeInformation -Append
-            Start-Sleep -Milliseconds 500
+            $gpu=(& nvidia-smi.exe --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits -i 0) -split ','
+            if($LASTEXITCODE){throw 'GPU counters'}
+            [pscustomobject]@{from=$from;until=[datetime]::UtcNow.Ticks;cpu=[math]::Round($cpu.NextValue(),1);gpu=[int]$gpu[0];vramMiB=[int]$gpu[1]} | Export-Csv "$batch/load.csv" -Append
+            Start-Sleep -Milliseconds 650
         }
     }
 }

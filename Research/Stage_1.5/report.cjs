@@ -33,7 +33,7 @@ for(const r of index){
   const sys=samples.filter(x=>x.from>=r.from&&x.until<=r.until)
   console.log(key,'n',n,'CPU%',(100*last.cpuUs/last.elapsedUs).toFixed(1),'Hz',(1e6*n/last.elapsedUs).toFixed(1),
     'RSSMiB',(Math.max(...rows.map(x=>x.rss))/1048576).toFixed(1),'p50us',pct(rows.map(x=>x.placeUs)).split('/')[0],
-    'ok',count(rows,x=>x.mask===59&&x.fixedZ===1&&x.post===0),'load',sys.length,...['cpu','maxEngine','maxDwmTrial','dedicatedDwmTrial'].map(k=>pct(sys.map(x=>x[k]))))
+    'ok',count(rows,x=>x.mask===59&&x.fixedZ===1&&x.post===0),'load',sys.length,...['cpu','gpu','vramMiB'].map(k=>pct(sys.map(x=>x[k]))))
 }
 for(const [k,a] of groups){
   const num=f=>count(a,f)
