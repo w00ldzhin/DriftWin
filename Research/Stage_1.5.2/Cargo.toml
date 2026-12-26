@@ -1,0 +1,15 @@
+[package]
+name = "validate152"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "guard152"
+path = "../Stage_1.5/src/bin/guard.rs"
+
+[dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging","Win32_UI_HiDpi"] }
+
+[dev-dependencies]
+routes151 = { path = "../Stage_1.5.1" }
