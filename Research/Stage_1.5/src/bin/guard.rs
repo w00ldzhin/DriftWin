@@ -142,6 +142,8 @@ fn main() {
     let mut aborted = false;
     let deadline = if mode == "hang" {
         2700
+    } else if mode == "optics" {
+        25000
     } else if mode.starts_with("bench") {
         50000
     } else {

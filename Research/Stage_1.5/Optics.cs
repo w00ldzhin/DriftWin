@@ -21,7 +21,7 @@ static partial class Program {
             Check(Native.DwmRegisterThumbnail(display.Handle,source,out thumb)==0);
             try{
                 log.WriteLine("phase,width,step,centerBlue,centerViolet,insideViolet,outsideViolet,nearBlue");
-                foreach(string phase in new[]{"clean","inside","cross","extra","closed","rebind","refresh"}){
+                foreach(string phase in new[]{"clean","inside","cross","extra","closed","wait","refresh","rebind"}){
                     IntPtr extra=Z;
                     if(phase=="inside")Send(ShowOwned,Tag,Z);
                     if(phase=="cross")Send(ShowOwned,(IntPtr)2,Z);
