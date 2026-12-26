@@ -67,6 +67,7 @@ static partial class Program {
         partial void Observe(ref Message m,ref bool done);
         protected override void WndProc(ref Message m){
             if(m.Msg==Query){m.Result=WindowFromPoint(Unpack(m.LParam.ToInt64()));return;}
+            if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg>=StartPath && m.Msg<=Finish){Receive(ref m);return;}
             bool done=false;Observe(ref m,ref done);
             if(!done)base.WndProc(ref m);
@@ -106,6 +107,8 @@ static partial class Program {
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
                 case "benchHit": HitTest();break;
+                case "benchComposition1":case "benchComposition2":case "benchComposition3":
+                    Composition(int.Parse(args[0].Substring(16)));break;
                 case "benchTransfer1":case "benchTransfer2":case "benchTransfer3":
                     Transfer(1510+int.Parse(args[0].Substring(13)));break;
                 default: throw new ArgumentException();
