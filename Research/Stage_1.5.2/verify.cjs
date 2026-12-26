@@ -6,6 +6,18 @@ const q=(xs,k=.5)=>xs.sort((a,b)=>a-b)[Math.ceil(xs.length*k)-1]
 const stats=xs=>[.5,.95,.99,1].map(k=>+q(xs,k).toFixed(2))
 const group=(rows,id)=>Object.values(Object.groupBy(rows,id))
 const proof=data('proof'),stress=data('stress'),edit=data('edit')
+const guard=data('guard')
+assert.equal(guard.length,28)
+assert.ok(guard.every(g=>g.clean==='true'&&g.forced==='false'&&
+    (g.gone==='true'?g.mode==='close':g.restored==='true')))
+assert.equal(guard.filter(g=>g.ok==='false').length,1)
+const smoke=data('smoke'),trace=require('./data/smoke.json')
+assert.equal(trace.physical,'NOT_TESTED')
+assert.equal(smoke.length,trace.frames)
+assert.equal(smoke.filter(s=>s.hit===2).length,trace.hitConfirmed)
+assert.ok(smoke.every(f=>f.px-f.bx===Math.floor((f.px-f.left)*360/f.width)&&
+    f.py-f.by===Math.floor((f.py-f.top)*196/f.height)&&f.hole===1&&f.next===1))
+console.log('archived smoke hits',trace.hitConfirmed,'of',smoke.length,trace.hitStatus)
 assert.equal(sum(proof,'bad'),0)
 assert.equal(stress.length,180)
 for(const r of stress){
