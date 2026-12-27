@@ -1,4 +1,4 @@
-param([ValidateSet('Compare','Graph','Workspace')][string]$Test='Compare')
+param([ValidateSet('Compare','Graph','Workspace','Pairs')][string]$Test='Compare')
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage16/stage15'
 if(!(Test-Path "$base/build/release/Capture152.dll")){throw 'Build Stage 1.5.2 capture module first'}

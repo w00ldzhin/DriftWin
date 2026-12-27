@@ -31,6 +31,7 @@ static partial class Program {
             return false;
         }
         public IntPtr Setup(int action){
+            if(action==5){BackColor=Blue;Refresh();return One;}
             if(action==3||action==4){BackColor=action==3?Green:Purple;Refresh();return One;}
             if(action==1)return (IntPtr)revision;
             if(action==2){
