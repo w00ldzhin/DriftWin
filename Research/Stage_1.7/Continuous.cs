@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 static partial class Program {
     [DllImport("Capture152.dll")]static extern int ReadJoint(out long time,Point[] pts,out int seen);
-    static void Continuous(Canvas17 host,Partner[] apps,bool live,bool fenced){
+    static void Continuous(Canvas17 host,Partner[] apps,bool live,bool fenced,bool joined){
         PrepareBand(host,apps);
         using(var log=new StreamWriter("motion.csv"))
         using(var route=new Route())
@@ -29,6 +29,7 @@ static partial class Program {
                 }
                 log.WriteLine("id,slot,x,y,w,begin,commit,ready,px,py,hit,held,after,err,selection,want,color,stamp,frameRead,srcA,srcB,focus,ptp,seen,polls");
                 Point? last=null;
+                int priorSlot=-1;
                 start=Now();File.WriteAllText("clock",Stopwatch.Frequency+","+start);
                 for(int k=0;Running()&&(live?Us(start)<40000000:k<144);k++){
                     Application.DoEvents();
@@ -64,6 +65,17 @@ static partial class Program {
                     }else slot=-1;
                     if(last!=hole){Mask(host,hole);last=hole;}
                     long ta=display.Fetch(0,s.Rect(0)),tb=display.Fetch(1,s.Rect(1));
+                    // Only the scripted bench may hold the next publication. Never
+                    // hold a physical mouse edge or gate a decision on a test color.
+                    if(joined&&slot>=0&&slot!=priorSlot){
+                        while(Running()&&Us(begin)<36000){
+                            Check(DwmFlush()==0);
+                            long a=display.Fetch(0,s.Rect(0)),b=display.Fetch(1,s.Rect(1));
+                            if(a!=0)ta=a;
+                            if(b!=0)tb=b;
+                        }
+                    }
+                    priorSlot=slot;
                     display.Pan(s);
                     long commit=display.Submit();
                     var frozen=new SceneSnapshot(s.Id,1,1,Now(),s.X,s.Y,s.Zoom);
@@ -76,7 +88,8 @@ static partial class Program {
                         Check(sample>=0);polls++;
                         if(sample>0){stamp=ts;seen=label;color=sample;}
                         if(!fenced||seen==s.Id)break;
-                        System.Threading.Thread.Sleep(1);
+                        if(joined)Check(DwmFlush()==0);
+                        else System.Threading.Thread.Sleep(1);
                     }while(Running()&&Us(commit)<55000);
                     long read=Now();
                     if(slot>=0){

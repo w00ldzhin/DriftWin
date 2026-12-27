@@ -5,7 +5,7 @@ const data=path.join(__dirname,'data')
 function stats(a){return [.5,.95,.99,1].map(p=>a.sort((a,b)=>a-b)[Math.ceil(a.length*p)-1])}
 function exportMotion(){
  const rows=[]
- for(const mode of ['motion','fenced']){
+ for(const mode of ['motion','fenced','joined']){
   const runs=fs.readdirSync(folder).filter(f=>/^Drift15-/.test(f)).map(f=>path.join(folder,f)).filter(d=>
    fs.existsSync(d+'/motion.csv')&&fs.readFileSync(d+'/motion.csv','utf8').includes('seen')&&
    fs.readFileSync(d+'/result.csv','utf8').startsWith(mode+',')).sort((a,b)=>fs.statSync(a).birthtimeMs-fs.statSync(b).birthtimeMs).slice(-3)
@@ -26,7 +26,7 @@ function exportMotion(){
 }
 if(process.argv.includes('--export'))exportMotion()
 const all=parse(fs.readFileSync(data+'/motion.csv','utf8'))
-for(const m of ['motion','fenced']){
+for(const m of ['motion','fenced','joined']){
  const rows=all.filter(t=>t.mode===m),n=test=>rows.filter(test).length
  assert.equal(rows.length,432)
  const bound=r=>r.version===r.id&&r.ready<=r.send&&r.send<=r.receive
@@ -42,6 +42,7 @@ for(const m of ['motion','fenced']){
   }
  }
  console.log(m,{edges:n(r=>r.msg===513&&r.hit&&r.after),released:n(r=>r.msg===514&&!r.after&&r.selection>0),
+    prep:stats(rows.filter(r=>r.msg===513).map(r=>r.commit-r.begin)),interaction:stats(rows.map(r=>r.receive-r.begin)),
     captured:n(r=>r.msg===512&&r.held===r.slot&&r.after),focus:n(r=>r.focus),error:n(r=>r.err!==0),
     bound:n(bound),noSample:n(r=>!r.color),seen:n(r=>r.seen===r.id),current:n(r=>r.want===r.color),
     joint:n(both),strict:n(strict),jointDown:n(r=>r.msg===513&&both(r)),strictDown:n(r=>r.msg===513&&strict(r)),

@@ -129,10 +129,10 @@ impl App {
     }
 }
 fn allowed(s: &str) -> bool {
-    matches!(s, "probe" | "life" | "fault" | "live" | "motion" | "fenced")
-        || (s.len() == 2
-            && b"ABCDE".contains(&s.as_bytes()[0])
-            && b"1234".contains(&s.as_bytes()[1]))
+    matches!(
+        s,
+        "probe" | "life" | "fault" | "live" | "motion" | "fenced" | "joined"
+    ) || (s.len() == 2 && b"ABCDE".contains(&s.as_bytes()[0]) && b"1234".contains(&s.as_bytes()[1]))
 }
 fn main() {
     unsafe {
