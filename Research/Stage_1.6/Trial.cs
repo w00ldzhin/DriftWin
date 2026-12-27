@@ -125,6 +125,8 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchGraph1":case "benchGraph2":case "benchGraph3":CompareGraph(int.Parse(args[0].Substring(10)),false);break;
+                case "benchIsolated":CompareGraph(1,true);break;
                 case "benchRpc":case "benchLoss":case "close":case "kill":case "captureKill":case "hang":Fault(args[0]);break;
                 case "benchDual":Stand(true);break;
                 case "benchOpt1":case "benchOpt2":case "benchOpt3":Occlusion(int.Parse(args[0].Substring(8)));break;
@@ -139,7 +141,7 @@ static partial class Program {
             }
             return 0;
         }catch(Exception e){
-            if(key!=null && new DirectoryInfo(".").Name==key)File.WriteAllText("error",e.GetType().Name+" "+e.StackTrace);
+            if(key!=null && new DirectoryInfo(".").Name==key)File.WriteAllText("error",e.GetType().Name+" "+e.HResult+" "+e.StackTrace);
             return 52;
         }finally{if(GetCapture()!=Z)ReleaseCapture();}
     }

@@ -1,7 +1,9 @@
+param([ValidateSet('Compare','Graph','Workspace')][string]$Test='Compare')
 $ErrorActionPreference='Stop'
 $base=Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'target/stage16/stage15'
 if(!(Test-Path "$base/build/release/Capture152.dll")){throw 'Build Stage 1.5.2 capture module first'}
-$samples=Join-Path $base ("gpu-"+[guid]::NewGuid().ToString('N')+'.csv')
+$prefix=if($Test -eq 'Compare'){'gpu'}else{$Test}
+$samples=Join-Path $base ($prefix+"-"+[guid]::NewGuid().ToString('N')+'.csv')
 $job=Start-Job -ArgumentList $samples -ScriptBlock {
  param($samples)
  $until=[datetime]::UtcNow.AddSeconds(160)
@@ -16,7 +18,7 @@ $job=Start-Job -ArgumentList $samples -ScriptBlock {
 try{
  foreach($i in 1..3){
   if(Test-Path "$base/STOP"){throw 'STOP'}
-  & "$base/build/release/guard152.exe" "benchCompare$i"
+  & "$base/build/release/guard152.exe" "bench$Test$i"
   if($LASTEXITCODE){throw 'guard'}
  }
 }finally{
