@@ -68,24 +68,27 @@ static partial class Program {
                 int want=Token(id)+256*Token(15-id);
                 int color=0;
                 long submit=0,fence=0,stamp=0,read=0;
-                for(int k=0;k<16&&Running();k++){
+                for(int k=0;k<(kind=='E'?100:16)&&Running();k++){
                     long[] got=new long[2],gotAt=new long[2];
                     for(int j=0;j<2;j++){
-                        if(kind<'C'&&k!=0||kind>='D'&&input[j]!=0)continue;
+                        if(kind<'C'&&k!=0||kind=='D'&&input[j]!=0||kind=='E'&&submit!=0)continue;
                         long q=display.Fetch(j,s.Rect(j));
                         if(q==0)continue;
                         got[j]=q;gotAt[j]=Now();
                         if(kind=='C'||Captured(q,change[j])>=0){input[j]=q;receive[j]=gotAt[j];}
                     }
                     long posted=0;
+                    bool settle=kind=='E'&&submit==0&&Us(t)<72000&&
+                        (Us(change[1])<28000||Us(Math.Max(receive[0],receive[1]))<12000||input[0]==0||input[1]==0);
                     if((kind<'C'&&k==0)||(kind=='C'&&(k==0||got[0]!=0||got[1]!=0))||
-                        (kind>='D'&&submit==0&&input[0]!=0&&input[1]!=0)){
+                        (kind>='D'&&!settle&&submit==0&&input[0]!=0&&input[1]!=0)){
                         posted=submit=display.Submit();fence=Now();
                     }
                     long observed=0;
-                    int n=probe.Read(Marks(s),out observed);
+                    if(settle)System.Threading.Thread.Sleep(1);
+                    int n=settle?-1:probe.Read(Marks(s),out observed);
                     long at=Now();
-                    if(n!=0){stamp=observed;read=at;color=n;}
+                    if(n>0){stamp=observed;read=at;color=n;}
                     frames.WriteLine(String.Join(",",id,k,Captured(got[0],t),Relative(gotAt[0],t),Captured(got[1],t),
                         Relative(gotAt[1],t),Relative(posted,t),Relative(fence,t),Captured(observed,t),Relative(at,t),n));
                     Application.DoEvents();
