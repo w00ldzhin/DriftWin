@@ -13,9 +13,21 @@ static partial class Program {
     static readonly Color[] Ink={Blue,Green,Purple,Orange};
     static int Digit(int i){return new[]{1,2,3,5}[i&3];}
     static int Token(int id){return Digit(id)+16*Digit(id>>2);}
+    sealed class Edit17:TextBox {
+        public int Expected;
+        public long Received;
+        public int Argument;
+        protected override void WndProc(ref Message m){
+            // Only arm one known lab message. No arbitrary keystrokes or payloads.
+            if(Expected!=0&&m.Msg==Expected&&m.LParam.ToInt32()==Argument){
+                Expected=0;Received=Now();
+            }
+            base.WndProc(ref m);
+        }
+    }
     sealed class Fixture17:Surface {
         readonly string role;
-        readonly TextBox box;
+        readonly Edit17 box;
         readonly TrackBar slider;
         readonly ContextMenuStrip menu=new ContextMenuStrip();
         int stamp,ack;
@@ -24,7 +36,7 @@ static partial class Program {
             role=name;var a=Screen.PrimaryScreen.WorkingArea;
             Bounds=new Rectangle(a.Left+(name=="a"?12:395),a.Top+28,360,196);
             BackColor=Color.FromArgb(36,76,102);
-            box=new TextBox{Multiline=true,WordWrap=false,ScrollBars=ScrollBars.Both,Bounds=new Rectangle(6,51,348,98)};
+            box=new Edit17{Multiline=true,WordWrap=false,ScrollBars=ScrollBars.Both,Bounds=new Rectangle(6,51,348,98)};
             for(int i=0;i<32;i++)box.AppendText("DriftWin "+name+" sample line "+i+"  abcdefghijklmnopqrstuvwxyz\r\n");
             box.Select(0,0);box.ScrollToCaret();
             int n=0;
@@ -84,6 +96,10 @@ static partial class Program {
                 case 8:BeginInvoke(new Action(Close));break;
                 case 9:m.Result=(IntPtr)slider.Value;break;
                 case 10:m.Result=PointToPacked();break;
+                case 11:m.Result=(IntPtr)box.Received;break;
+                case 12:box.Expected=0;box.Received=0;box.Argument=v;break;
+                case 13:box.Expected=v;break;
+                case 14:m.Result=Pack(new Point(box.SelectionStart,box.SelectionLength));break;
                 default:m.Result=Z;break;
             }
         }
