@@ -21,6 +21,7 @@ static partial class Program {
         Check(area.Width>=1280&&area.Height>=720);
         using(var host=new Canvas17{BackColor=Orange,Bounds=new Rectangle(area.Left+(area.Width-880)/2,area.Top+(area.Height-606)/2,880,606)}){
             host.Show();Above(host);Check(SetProp(host.Handle,key,One));
+            if(mode=="early"||mode=="follow"){Race(host,apps,mode=="follow");return;}
             if(mode=="motion"||mode=="live"||mode=="fenced"||mode=="joined"||mode=="paced"){
                 bool grouped=mode=="joined"||mode=="paced";
                 Continuous(host,apps,mode=="live",mode=="fenced"||grouped,grouped,mode=="paced");
