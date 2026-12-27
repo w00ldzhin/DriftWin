@@ -81,6 +81,7 @@ static partial class Program {
         partial void Observe(ref Message m,ref bool done);
         protected override void WndProc(ref Message m){
             if(m.Msg==FaultCall){m.Result=FaultAction(m.WParam.ToInt32());return;}
+            if(m.Msg==0x8458){m.Result=EditProbe(m.WParam.ToInt32());return;}
             if(m.Msg==0x8457){m.Result=Setup(m.WParam.ToInt32());return;}
             if(m.Msg==Change){m.Result=ChangeScene(m.WParam.ToInt32());return;}
             if(m.Msg==ControlCase){m.Result=ControlAction(m.WParam.ToInt32(),m.LParam);return;}
@@ -125,6 +126,7 @@ static partial class Program {
             Check(owner.Handle!=Z && guard.Handle!=Z && Running()&&Valid());
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
+                case "benchWorkspace1":case "benchWorkspace2":case "benchWorkspace3":Workspace(int.Parse(args[0].Substring(14)));break;
                 case "benchGraph1":case "benchGraph2":case "benchGraph3":CompareGraph(int.Parse(args[0].Substring(10)),false);break;
                 case "benchIsolated":CompareGraph(1,true);break;
                 case "benchRpc":case "benchLoss":case "close":case "kill":case "captureKill":case "hang":Fault(args[0]);break;
