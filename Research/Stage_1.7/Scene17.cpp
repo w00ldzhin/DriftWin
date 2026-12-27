@@ -1,6 +1,37 @@
 // Reuse the reviewed GPU path in the worker. This module is never loaded into a source app.
 #include "../Stage_1.6/Scene.cpp"
 
+struct Badge {
+    com_ptr<IDCompositionSurface> content;
+    com_ptr<IDCompositionVisual> visual;
+};
+extern "C" __declspec(dllexport) int SceneLabel(Handle h,Badge** holder,int id) noexcept {
+    if(!holder||id<1||id>65535)return E_INVALIDARG;
+    try{
+        h->verify(h->host,GetCurrentProcessId());
+        if(!*holder){
+            auto b=std::make_unique<Badge>();
+            check_hresult(h->dev->CreateVisual(b->visual.put()));
+            check_hresult(h->dev->CreateSurface(24,24,DXGI_FORMAT_B8G8R8A8_UNORM,DXGI_ALPHA_MODE_PREMULTIPLIED,b->content.put()));
+            check_hresult(b->visual->SetContent(b->content.get()));
+            check_hresult(h->root->AddVisual(b->visual.get(),FALSE,nullptr));
+            *holder=b.release();
+        }
+        auto& badge=**holder;
+        POINT offset{};
+        com_ptr<IDXGISurface> dest;
+        check_hresult(badge.content->BeginDraw(nullptr,__uuidof(IDXGISurface),dest.put_void(),&offset));
+        auto texture=dest.as<ID3D11Texture2D>();
+        UINT x=offset.x,y=offset.y;
+        D3D11_BOX box{x,y,0,x+24,y+24,1};
+        std::array<UINT,24*24> pixels;
+        pixels.fill(0xff750000u|UINT(id));
+        h->ctx->UpdateSubresource(texture.get(),0,&box,pixels.data(),24*4,0);
+        return badge.content->EndDraw();
+    }catch(...){return to_hresult();}
+}
+extern "C" __declspec(dllexport) void BadgeClose(Badge* b) noexcept {delete b;}
+
 extern "C" __declspec(dllexport) int SceneFence(Handle h) noexcept {
     return h->dev->WaitForCommitCompletion();
 }

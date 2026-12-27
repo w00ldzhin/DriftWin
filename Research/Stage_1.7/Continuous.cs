@@ -5,8 +5,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 static partial class Program {
-    [DllImport("Capture152.dll",EntryPoint="ReadProbe")]static extern int Poll17(out long time,Point[] pts,int n);
-    static void Continuous(Canvas17 host,Partner[] apps,bool live){
+    [DllImport("Capture152.dll")]static extern int ReadJoint(out long time,Point[] pts,out int seen);
+    static void Continuous(Canvas17 host,Partner[] apps,bool live,bool fenced){
         PrepareBand(host,apps);
         using(var log=new StreamWriter("motion.csv"))
         using(var route=new Route())
@@ -27,7 +27,7 @@ static partial class Program {
                     raw=new ScopedInput(host.Handle,host.Handle,"host");
                     foreach(var app in apps)Check(app.Cmd(15,host.Handle.ToInt32())==One);
                 }
-                log.WriteLine("id,slot,x,y,w,begin,commit,ready,px,py,hit,held,after,err,selection,want,color,stamp,frameRead,srcA,srcB,focus,ptp");
+                log.WriteLine("id,slot,x,y,w,begin,commit,ready,px,py,hit,held,after,err,selection,want,color,stamp,frameRead,srcA,srcB,focus,ptp,seen,polls");
                 Point? last=null;
                 start=Now();File.WriteAllText("clock",Stopwatch.Frequency+","+start);
                 for(int k=0;Running()&&(live?Us(start)<40000000:k<144);k++){
@@ -68,8 +68,16 @@ static partial class Program {
                     long commit=display.Submit();
                     var frozen=new SceneSnapshot(s.Id,1,1,Now(),s.X,s.Y,s.Zoom);
                     timeline.Publish(frozen);
-                    long stamp;
-                    int color=Poll17(out stamp,Marks(s),4);
+                    long stamp=0;int seen=0,color=0,polls=0;
+                    var points=Marks(s);
+                    do{
+                        long ts;int label;
+                        int sample=ReadJoint(out ts,points,out label);
+                        Check(sample>=0);polls++;
+                        if(sample>0){stamp=ts;seen=label;color=sample;}
+                        if(!fenced||seen==s.Id)break;
+                        System.Threading.Thread.Sleep(1);
+                    }while(Running()&&Us(commit)<55000);
                     long read=Now();
                     if(slot>=0){
                         var a=apps[slot];Check(a.ChildOK());
@@ -86,7 +94,7 @@ static partial class Program {
                         Relative(begin,start),Relative(commit,start),Relative(frozen.Ready,start),
                         scoped?mouse.X:-1,scoped?mouse.Y:-1,hit,heldSlot,after,err,selection,
                         live?0:Token(block+1)+256*Token(14-block),color,Captured(stamp,start),Relative(read,start),
-                        Captured(ta,start),Captured(tb,start),focus,live?host.Touchpad.Two:0));
+                        Captured(ta,start),Captured(tb,start),focus,live?host.Touchpad.Two:0,seen,polls));
                     if(live)System.Threading.Thread.Sleep(2);
                 }
                 if(live)File.WriteAllText("pad",host.Touchpad.Summary());

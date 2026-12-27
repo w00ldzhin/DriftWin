@@ -16,7 +16,9 @@ static partial class Program {
         readonly Surface[] mid=new Surface[2];
         readonly Partner[] apps;
         readonly char mode;
-        IntPtr scene;
+        [DllImport("Scene17.dll")]static extern int SceneLabel(IntPtr h,ref IntPtr badge,int id);
+        [DllImport("Scene17.dll")]static extern void BadgeClose(IntPtr badge);
+        IntPtr scene,badge;
         static void Require(int r){if(r<0)throw new ExternalException("GPU",r);}
         public Display(Surface view,Partner[] pair,char kind){
             apps=pair;mode=kind;
@@ -42,6 +44,7 @@ static partial class Program {
             long t;Require(SceneDraw(scene,i,r.X,r.Y,r.Width,0,out t));return t;
         }
         public void Pan(SceneSnapshot s){
+            Require(SceneLabel(scene,ref badge,s.Id));
             for(int i=0;i<2;i++){
                 Check(apps[i].Alive());
                 var r=s.Rect(i);
@@ -56,6 +59,7 @@ static partial class Program {
             return submitted;
         }
         public void Dispose(){
+            if(badge!=Z){BadgeClose(badge);badge=Z;}
             if(scene!=Z){SceneClose(scene);scene=Z;}
             for(int i=0;i<2;i++){Drop(ref last[i]);Drop(ref first[i]);if(mid[i]!=null)mid[i].Dispose();}
         }
