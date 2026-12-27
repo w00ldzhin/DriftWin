@@ -19,8 +19,9 @@ static partial class Program {
     static void Unified(string mode,Partner[] apps){
         var area=Screen.PrimaryScreen.WorkingArea;
         Check(area.Width>=1280&&area.Height>=720);
-        using(var host=new Surface{BackColor=Orange,Bounds=new Rectangle(area.Left+(area.Width-880)/2,area.Top+(area.Height-606)/2,880,606)}){
+        using(var host=new Canvas17{BackColor=Orange,Bounds=new Rectangle(area.Left+(area.Width-880)/2,area.Top+(area.Height-606)/2,880,606)}){
             host.Show();Above(host);Check(SetProp(host.Handle,key,One));
+            if(mode=="motion"||mode=="live"){Continuous(host,apps,mode=="live");return;}
             if(mode=="life"){Lifecycle(host,apps);return;}
             if(mode!="probe"){Batch(host,apps,mode);return;}
             var s=new SceneSnapshot(1,1,1,Now(),0,0,1);

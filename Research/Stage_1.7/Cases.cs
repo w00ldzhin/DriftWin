@@ -32,6 +32,21 @@ static class Cases {
             var a=s.Project(0,25,64);
             Test(s.Place(0,a)+new Size(s.Client(0,a))==a);
         }
-        Console.WriteLine(n+" snapshot and capture checks passed");
+        var camera=new Navigation();
+        camera.Sample(new Point(10,50),new Point(40,50));
+        var anchor=camera.X;
+        camera.Sample(new Point(25,50),new Point(55,50));
+        Test(camera.X>anchor);
+        double initial=camera.Zoom;
+        camera.Sample(new Point(23,50),new Point(57,50));
+        Test(camera.Zoom>initial);
+        camera.Reset();
+        double before=camera.X;
+        camera.Sample(new Point(100,20),new Point(170,20));
+        Test(camera.X==before);
+        var old=new SceneSnapshot(8,1,1,50,0,0,.75);
+        t.Begin(45);t.Publish(old);t.Begin(54);
+        Test(t.Find(50,54)==null&&t.Find(51,52)==old);
+        Console.WriteLine(n+" snapshot, gesture and capture checks passed");
     }
 }

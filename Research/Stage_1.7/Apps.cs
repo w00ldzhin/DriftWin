@@ -31,6 +31,7 @@ static partial class Program {
         readonly Edit17 box;
         readonly TrackBar slider;
         readonly ContextMenuStrip menu=new ContextMenuStrip();
+        ScopedInput input;
         int stamp,ack;
         IntPtr prior;
         internal Fixture17(string name){
@@ -65,7 +66,7 @@ static partial class Program {
                 File.Move("start"+role,"ready"+role);
                 timer.Start();
             };
-            FormClosed+=delegate{timer.Dispose();menu.Dispose();};
+            FormClosed+=delegate{if(input!=null)input.Dispose();timer.Dispose();menu.Dispose();};
         }
         protected override void OnPaint(PaintEventArgs e){
             base.OnPaint(e);
@@ -101,6 +102,9 @@ static partial class Program {
                 case 12:box.Expected=0;box.Received=0;box.Argument=v;break;
                 case 13:box.Expected=v;break;
                 case 14:m.Result=Pack(new Point(box.SelectionStart,box.SelectionLength));break;
+                case 15:
+                    Check(input==null&&GetProp(m.LParam,key)==One);
+                    input=new ScopedInput(Handle,m.LParam,role);break;
                 default:m.Result=Z;break;
             }
         }

@@ -60,3 +60,17 @@ sealed class CaptureState {
     }
     public void Cancel(){owner=null;Slot=-1;}
 }
+sealed class Navigation {
+    public double X,Y,Zoom=.85;
+    double cx,cy,last;
+    public void Reset(){last=0;}
+    public void Sample(Point a,Point b){
+        double dx=a.X-b.X,dy=a.Y-b.Y,d=Math.Sqrt(dx*dx+dy*dy);
+        double x=(a.X+b.X)/2.0,y=(a.Y+b.Y)/2.0;
+        if(last>0&&d>0){
+            X+=(x-cx)*.10;Y+=(y-cy)*.10;
+            Zoom=Math.Max(.25,Math.Min(2,Zoom*d/last));
+        }
+        cx=x;cy=y;last=d;
+    }
+}

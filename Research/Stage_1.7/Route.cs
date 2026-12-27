@@ -37,6 +37,16 @@ static partial class Program {
             Post(app,tl,frame,slot,513,One,new Point(25,14));
             return Gui(app.H).capture==app.Edit;
         }
+        public int Step(Partner a,Timeline tl,SceneSnapshot s,int slot,Point local,int step){
+            int msg=step==0?513:step==11?514:512;
+            if(step!=0&&(!drag.Move(s)||drag.Slot!=slot||Gui(a.H).capture!=a.Edit)){
+                drag.Cancel();return -1;
+            }
+            Post(a,tl,s,slot,msg,msg==514?Z:One,local);
+            if(step==0&&Gui(a.H).capture==a.Edit)drag.Down(s,slot);
+            if(step==11){drag.Cancel();return a.Cmd(4,0).ToInt32();}
+            return 0;
+        }
         public void Exercise(Partner app,Timeline timeline,SceneSnapshot s,int slot,Point ray,Point screen,bool crash){
             Sent=Delivered=Bound=Focus=Held=Free=Selected=0;Menu=Cancel=Wheel=-1;
             var delta=Unpack(app.Cmd(10,0).ToInt64());
