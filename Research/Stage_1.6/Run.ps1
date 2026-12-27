@@ -9,7 +9,10 @@ $d=@(Get-ChildItem "$base/Drift15-*" -Directory|Where-Object CreationTimeUtc -ge
 if($d.Count -ne 1){throw 'ambiguous'}
 $dir=$d[0].FullName
 if($status -or !(Test-Path "$dir/released")){Get-Content "$dir/error" -ErrorAction SilentlyContinue;throw 'guard'}
-if($Test -in 'Smoke','Dual'){
+if($Test -eq 'Dual'){
+    node "$PSScriptRoot/dual.cjs" $dir
+    if($LASTEXITCODE){throw 'Dual analysis'}
+}elseif($Test -eq 'Smoke'){
     node "$PSScriptRoot/../Stage_1.5.2/analyze.cjs" $dir
     if($LASTEXITCODE){throw 'hit'}
 }
