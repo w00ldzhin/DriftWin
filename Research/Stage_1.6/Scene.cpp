@@ -90,7 +90,8 @@ struct Scene {
         }
         check_hresult(dev->CreateVisual(p->visual.put()));
         check_hresult(dev->CreateSurface(360,196,DXGI_FORMAT_B8G8R8A8_UNORM,DXGI_ALPHA_MODE_PREMULTIPLIED,p->surface.put()));
-        check_hresult(root->AddVisual(p->visual.get(),TRUE,nullptr));old=std::move(p);
+        auto below=i==1&&slots[0]?slots[0]->visual.get():nullptr;
+        check_hresult(root->AddVisual(p->visual.get(),TRUE,below));old=std::move(p);
     }
     int update(unsigned i,int x,int y,int width,UINT fill,INT64* stamp){
         auto& ptr=slots.at(i);

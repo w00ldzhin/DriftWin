@@ -17,6 +17,8 @@ static partial class Program {
                 text.ContextMenuStrip.Close();return One;
             }
             if(action==2)return GetCapture()==text.Handle&&ReleaseCapture()?One:Z;
+            if(action==3)return (IntPtr)text.SelectionLength;
+            if(action==4)return Pack(PointToClient(text.PointToScreen(Point.Empty)));
             throw new InvalidOperationException();
         }
     }
@@ -29,26 +31,42 @@ static partial class Program {
         return new Point(r.Left+(x*r.Width+180)/360,r.Top+(y*r.Width+180)/360);
     }
     static int Yes(bool b){return b?1:0;}
+    static void WaitForRelease(){
+        long idle=Now();
+        while(Running()&&Control.MouseButtons!=MouseButtons.None&&Us(idle)<1500000){
+            Application.DoEvents();System.Threading.Thread.Sleep(20);
+        }
+        if(!Running()||Control.MouseButtons!=MouseButtons.None){
+            File.WriteAllText("busy","mouse");
+            throw new OperationCanceledException();
+        }
+    }
     // Never inject device events. Compare the system hit test with an independently
     // addressed EDIT transaction. An unavailable hit must remain in the denominator.
     static void Workspace(int run){
         var a=Screen.PrimaryScreen.WorkingArea;
-        Check(a.Width>=1400&&a.Height>=720&&Control.MouseButtons==MouseButtons.None);
+        Check(a.Width>=1400&&a.Height>=720);
+        WaitForRelease();
         Check(Ask(FaultCall,Z,Z)==One);
         Check(Ask(0x8457,Z,Z)==One);
         IntPtr edit=Ask(0x8458,Z,Z);
         Check(Child(edit,EditorToken));
-        using(var host=new Surface{Bounds=new Rectangle(a.Right-905,a.Top+45,880,606),BackColor=Orange})
+        using(var host=new Surface{Bounds=new Rectangle(a.Left+(a.Width-880)/2,a.Top+(a.Height-606)/2,880,606),BackColor=Orange})
         using(var probe=new Probe(host))
         using(var graph=new Graph(host))
         using(var log=new StreamWriter("workspace.csv"){AutoFlush=true})
         using(var proc=Process.GetCurrentProcess()){
             Surface peer=null;
-            log.WriteLine("run,step,sample,generation,width,hits,selected,focus,capture,free,menu,cancel,want,color,ageUs,elapsedUs,editUs,src,other");
+            log.WriteLine("run,step,sample,generation,width,hits,selected,focus,capture,free,menu,cancel,want,color,ageUs,elapsedUs,editUs,src,other,child,dx,dy,ansi,wide,length,role,side,after");
             try{
+                var refPt=host.PointToScreen(new Point(220,163));
+                int before=Yes(WindowFromPoint(refPt)==host.Handle);
+                Above(host);
+                File.WriteAllText("visibility.csv","inputDesktop,hitBefore,hitAfter\n"+Yes(DesktopReceivesInput())+","+before+","+Yes(WindowFromPoint(refPt)==host.Handle));
                 graph.Bind(0,source,owner.Id,3);
                 for(int i=0;i<42;i++){
-                    Check(Running()&&Valid()&&Control.MouseButtons==MouseButtons.None);
+                    Check(Running()&&Valid());
+                    WaitForRelease();
                     if(i==18){
                         graph.Bind(1,Z,0,3);peer.Close();peer.Dispose();peer=null;
                     }
@@ -67,7 +85,7 @@ static partial class Program {
                     var screen=host.PointToScreen(point);
                     int x=Map(point.X,r.X,width,360),y=Map(point.Y,r.Y,width,360);
                     var origin=new Point(screen.X-x,screen.Y-y);
-                    Check(host.Bounds.Contains(new Rectangle(origin,new Size(360,196))));
+                    if(!host.Bounds.Contains(new Rectangle(origin,new Size(360,196))))throw new ArgumentOutOfRangeException("origin");
                     Place(origin);
                     var mask=new Region(host.ClientRectangle);
                     mask.Exclude(new Rectangle(point.X-3,point.Y-3,7,7));
@@ -76,7 +94,12 @@ static partial class Program {
                     Application.DoEvents();
                     var local=screen;
                     Check(Child(edit,EditorToken)&&ScreenToClient(edit,ref local));
-                    int hit=Yes(WindowFromPoint(screen)==edit&&local==new Point(x-6-2,y-51-2));
+                    var offset=Unpack(Ask(0x8458,(IntPtr)4,Z).ToInt64());
+                    var ray=WindowFromPoint(screen);
+                    int role=ray==edit?3:GetAncestorRoot(ray)==source?2:ray==host.Handle?1:0;
+                    int side=Yes(WindowFromPoint(new Point(screen.X+20,screen.Y))==host.Handle);
+                    int child=Yes(ray==edit);
+                    int hit=Yes(child==1&&local==new Point(x-offset.X,y-offset.Y));
                     int menu=0,cancel=0;
                     long start=Now();
                     PostEditor(edit,513,One,local);
@@ -86,7 +109,11 @@ static partial class Program {
                     PostEditor(edit,512,One,end);
                     PostEditor(edit,514,Z,end);
                     int range=ReadEdit(edit,EditorToken,0xb0,0);
-                    int selected=Yes((range&65535)<(range>>16));
+                    IntPtr result=Z;
+                    Check(Child(edit,EditorToken)&&Remote(edit,0xb0,Z,Z,2,350,out result)!=Z);
+                    int wide=unchecked((int)result.ToInt64());
+                    int length=Ask(0x8458,(IntPtr)3,Z).ToInt32();
+                    int selected=Yes(length>0&&length==(wide>>16)-(wide&65535));
                     if(i%7==2){
                         PostEditor(edit,513,One,local);
                         bool captured=Gui(source).capture==edit;
@@ -114,7 +141,7 @@ static partial class Program {
                         int color=probe.Read(pts,out stamp);
                         long age=stamp==0?-1:(long)(Now()*1e6/Stopwatch.Frequency-stamp/10.0);
                         log.WriteLine(String.Join(",",run,i,s,gen,width,hit,selected,focus,held,free,menu,cancel,
-                            want,color,age,Us(t),editUs,first,second));
+                            want,color,age,Us(t),editUs,first,second,child,offset.X,offset.Y,range,wide,length,role,side,Yes(WindowFromPoint(screen)==edit)));
                     }
                 }
             }finally{

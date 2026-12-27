@@ -26,7 +26,12 @@ static partial class Program {
     static Stopwatch life=Stopwatch.StartNew();
     static long Now(){return Stopwatch.GetTimestamp();}
     static long Us(long start){return (long)((Now()-start)*1e6/Stopwatch.Frequency);}
-    static void Check(bool ok){if(!ok)throw new InvalidOperationException("trial invariant");}
+    static void Check(bool ok,[System.Runtime.CompilerServices.CallerLineNumber]int line=0){
+        if(!ok){
+            if(key!=null&&new DirectoryInfo(".").Name==key)File.WriteAllText("invariant",line.ToString());
+            throw new InvalidOperationException("trial invariant");
+        }
+    }
     static bool Running(){
         return !guard.HasExited && life.ElapsedMilliseconds<54500 && !File.Exists("../STOP")&&!File.Exists("exit");
     }
