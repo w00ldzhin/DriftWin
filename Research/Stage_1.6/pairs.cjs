@@ -1,7 +1,9 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {parse}=require('../Stage_1.5.2/analyze.cjs')
-const file=path.join(__dirname,'data/pairs.csv')
+const prime=process.argv.includes('--prime')
+const name=prime?'prime':'pairs'
+const file=path.join(__dirname,'data/'+name+'.csv')
 const quant=a=>a.length?[.5,.95,.99,1].map(q=>a.sort((a,b)=>a-b)[Math.ceil(a.length*q)-1]):[]
 function grade(row){
  const {color,step}=row
@@ -39,21 +41,22 @@ assert.equal(grade({color:0x55,step:0}),'other')
 if(process.argv.includes('--export')){
  const base=path.resolve(__dirname,'../../target/stage16/stage15')
  const dirs=fs.readdirSync(base).filter(n=>/^Drift15-/.test(n)).map(n=>path.join(base,n))
-  .filter(d=>fs.existsSync(d+'/pairs.csv')).sort((a,b)=>fs.statSync(a).birthtimeMs-fs.statSync(b).birthtimeMs).slice(-3)
+  .filter(d=>fs.existsSync(d+'/'+name+'.csv')).sort((a,b)=>fs.statSync(a).birthtimeMs-fs.statSync(b).birthtimeMs).slice(-3)
  assert.equal(dirs.length,3)
  const data=[]
  for(const [i,d] of dirs.entries()){
   const status=fs.readFileSync(d+'/result.csv','utf8').trim()
-  assert.ok(status.startsWith('benchPairs'+(i+1)+',')&&status.endsWith('true,true'))
-  data.push(...fs.readFileSync(d+'/pairs.csv','utf8').trim().split(/\r?\n/).slice(i?1:0))
+  assert.ok(status.startsWith((prime?'benchPrime':'benchPairs')+(i+1)+',')&&status.endsWith('true,true'))
+  data.push(...fs.readFileSync(d+'/'+name+'.csv','utf8').trim().split(/\r?\n/).slice(i?1:0))
  }
  fs.writeFileSync(file,data.join('\n')+'\n')
 }
 const rows=parse(fs.readFileSync(file,'utf8'))
-for(let mode=0;mode<=1;mode++){
+for(let mode=0;mode<=(prime?2:1);mode++){
  const a=rows.filter(r=>r.mode===mode)
  assert.equal(a.length,3*18*6)
  const r=score(a)
  assert.equal(r.steps,54)
+ if(prime)console.log('setupUs',a.filter(t=>!t.step&&!t.sample).map(t=>t.setupUs))
  console.log({mode,...r,series:[1,2,3].map(i=>{const x=score(a.filter(r=>r.run===i));return [x.anyMixed,x.final,x.strict]})})
 }

@@ -132,6 +132,7 @@ static partial class Program {
             File.WriteAllText("frequency",Stopwatch.Frequency.ToString());
             switch(args[0]){
                 case "benchPairs1":case "benchPairs2":case "benchPairs3":Pairs(int.Parse(args[0].Substring(10)));break;
+                case "benchPrime1":case "benchPrime2":case "benchPrime3":Pairs(int.Parse(args[0].Substring(10)),true);break;
                 case "benchWorkspace1":case "benchWorkspace2":case "benchWorkspace3":Workspace(int.Parse(args[0].Substring(14)));break;
                 case "benchGraph1":case "benchGraph2":case "benchGraph3":CompareGraph(int.Parse(args[0].Substring(10)),false);break;
                 case "benchIsolated":CompareGraph(1,true);break;
