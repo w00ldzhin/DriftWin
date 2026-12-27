@@ -31,6 +31,10 @@ static partial class Program {
         return new Point(r.Left+(x*r.Width+180)/360,r.Top+(y*r.Width+180)/360);
     }
     static int Yes(bool b){return b?1:0;}
+    static Rectangle Camera(int i){
+        int width=90+36*(10-Math.Abs(i%20-10));
+        return new Rectangle(45+(int)(24*Math.Sin(i*.42)),160+(int)(46*Math.Cos(i*.27)),width,0);
+    }
     static void WaitForRelease(){
         long idle=Now();
         while(Running()&&Control.MouseButtons!=MouseButtons.None&&Us(idle)<1500000){
@@ -77,8 +81,8 @@ static partial class Program {
                         peer.Show();Above(host);graph.Bind(1,peer.Handle,proc.Id,3);
                     }
                     int gen=i<18?1:i<21?0:2;
-                    int width=90+36*(10-Math.Abs(i%20-10));
-                    var r=new Rectangle(45+(int)(24*Math.Sin(i*.42)),160+(int)(46*Math.Cos(i*.27)),width,0);
+                    var r=Camera(i);
+                    int width=r.Width;
                     var q=new Rectangle(Project(r,270,70),r.Size);
                     var pts=new[]{Project(r,235,170),Project(q,272,170),Project(r,310,170)};
                     var point=Project(r,25,64);

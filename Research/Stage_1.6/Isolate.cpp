@@ -4,7 +4,9 @@
 #include <filesystem>
 #include <string>
 #include <cstdio>
-int wmain(){
+int wmain(int argc,wchar_t** argv){
+    bool rays=argc==2&&wcscmp(argv[1],L"--rays")==0;
+    if(argc!=1&&!rays)return 7;
     wchar_t module[MAX_PATH]{};
     if(!GetModuleFileNameW(nullptr,module,MAX_PATH))return 1;
     const auto guard=std::filesystem::path(module).parent_path()/L"guard152.exe";
@@ -16,7 +18,7 @@ int wmain(){
     si.lpDesktop=name.data();
     si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_HIDE;
     PROCESS_INFORMATION pi{};
-    auto args=L"\""+guard.wstring()+L"\" benchIsolated";
+    auto args=L"\""+guard.wstring()+(rays?L"\" benchRays":L"\" benchIsolated");
     bool ok=CreateProcessW(guard.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi);
     DWORD code=3;
     if(ok){

@@ -134,6 +134,7 @@ static partial class Program {
                 case "benchWorkspace1":case "benchWorkspace2":case "benchWorkspace3":Workspace(int.Parse(args[0].Substring(14)));break;
                 case "benchGraph1":case "benchGraph2":case "benchGraph3":CompareGraph(int.Parse(args[0].Substring(10)),false);break;
                 case "benchIsolated":CompareGraph(1,true);break;
+                case "benchRays":Rays();break;
                 case "benchRpc":case "benchLoss":case "close":case "kill":case "captureKill":case "hang":Fault(args[0]);break;
                 case "benchDual":Stand(true);break;
                 case "benchOpt1":case "benchOpt2":case "benchOpt3":Occlusion(int.Parse(args[0].Substring(8)));break;
