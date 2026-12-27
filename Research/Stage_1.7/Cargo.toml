@@ -1,0 +1,12 @@
+[package]
+name = "stage17"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "guard17"
+path = "guard.rs"
+
+[dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging","Win32_UI_HiDpi"] }
