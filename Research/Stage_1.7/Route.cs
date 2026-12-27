@@ -33,6 +33,10 @@ static partial class Program {
         int FirstLine(Partner a){
             IntPtr n=Z;Check(a.ChildOK()&&Remote(a.Edit,0xce,Z,Z,2,350,out n)!=Z);return n.ToInt32();
         }
+        public bool Grab(Partner app,Timeline tl,SceneSnapshot frame,int slot){
+            Post(app,tl,frame,slot,513,One,new Point(25,14));
+            return Gui(app.H).capture==app.Edit;
+        }
         public void Exercise(Partner app,Timeline timeline,SceneSnapshot s,int slot,Point ray,Point screen,bool crash){
             Sent=Delivered=Bound=Focus=Held=Free=Selected=0;Menu=Cancel=Wheel=-1;
             var delta=Unpack(app.Cmd(10,0).ToInt64());

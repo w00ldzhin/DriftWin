@@ -10,6 +10,7 @@ static class Entry17 {
 }
 static partial class Program {
     const int Cmd17=0x8470;
+    [DllImport("user32")]static extern bool IsWindowEnabled(IntPtr h);
     static readonly Color[] Ink={Blue,Green,Purple,Orange};
     static int Digit(int i){return new[]{1,2,3,5}[i&3];}
     static int Token(int id){return Digit(id)+16*Digit(id>>2);}
@@ -88,9 +89,9 @@ static partial class Program {
                     using(var dialog=new Surface{Bounds=new Rectangle(Left+16,Top+24,230,100)})
                     using(var timer=new Timer{Interval=130}){
                         bool shown=false;
-                        dialog.Shown+=delegate{shown=dialog.Visible&&!Enabled;timer.Start();};
+                        dialog.Shown+=delegate{shown=dialog.Visible&&!IsWindowEnabled(Handle);timer.Start();};
                         timer.Tick+=delegate{dialog.Close();};
-                        dialog.ShowDialog(this);m.Result=shown&&Enabled?One:Z;
+                        dialog.ShowDialog(this);m.Result=shown&&IsWindowEnabled(Handle)?One:Z;
                     }break;
                 case 7:Width=v;break;
                 case 8:BeginInvoke(new Action(Close));break;

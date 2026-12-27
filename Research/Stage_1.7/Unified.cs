@@ -21,6 +21,7 @@ static partial class Program {
         Check(area.Width>=1280&&area.Height>=720);
         using(var host=new Surface{BackColor=Orange,Bounds=new Rectangle(area.Left+(area.Width-880)/2,area.Top+(area.Height-606)/2,880,606)}){
             host.Show();Above(host);Check(SetProp(host.Handle,key,One));
+            if(mode=="life"){Lifecycle(host,apps);return;}
             if(mode!="probe"){Batch(host,apps,mode);return;}
             var s=new SceneSnapshot(1,1,1,Now(),0,0,1);
             var pt=s.Project(0,40,65);var screen=host.PointToScreen(pt);
