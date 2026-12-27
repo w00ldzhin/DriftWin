@@ -1,5 +1,15 @@
 // Reuse the reviewed GPU path in the worker. This module is never loaded into a source app.
 #include "../Stage_1.6/Scene.cpp"
+#include <dwmapi.h>
+
+// This is a desktop-wide timing statistic, never an HWND presentation receipt.
+extern "C" __declspec(dllexport) int GlobalTiming(INT64* displayed, INT64* blank) noexcept {
+    DWM_TIMING_INFO info{};
+    info.cbSize=sizeof(info);
+    auto hr=DwmGetCompositionTimingInfo(nullptr,&info);
+    *displayed=info.qpcFrameDisplayed;*blank=info.qpcVBlank;
+    return hr;
+}
 
 struct Badge {
     com_ptr<IDCompositionSurface> content;

@@ -6,7 +6,8 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 static partial class Program {
     [DllImport("Capture152.dll")]static extern int ReadJoint(out long time,Point[] pts,out int seen);
-    static void Continuous(Canvas17 host,Partner[] apps,bool live,bool fenced,bool joined){
+    [DllImport("Scene17.dll")]static extern int GlobalTiming(out long display,out long blank);
+    static void Continuous(Canvas17 host,Partner[] apps,bool live,bool fenced,bool joined,bool paced){
         PrepareBand(host,apps);
         using(var log=new StreamWriter("motion.csv"))
         using(var route=new Route())
@@ -27,7 +28,7 @@ static partial class Program {
                     raw=new ScopedInput(host.Handle,host.Handle,"host");
                     foreach(var app in apps)Check(app.Cmd(15,host.Handle.ToInt32())==One);
                 }
-                log.WriteLine("id,slot,x,y,w,begin,commit,ready,px,py,hit,held,after,err,selection,want,color,stamp,frameRead,srcA,srcB,focus,ptp,seen,polls");
+                log.WriteLine("id,slot,x,y,w,begin,commit,ready,px,py,hit,held,after,err,selection,want,color,stamp,frameRead,srcA,srcB,focus,ptp,seen,polls,displayed,vblank,eligible"+(live?",right":""));
                 Point? last=null;
                 int priorSlot=-1;
                 start=Now();File.WriteAllText("clock",Stopwatch.Frequency+","+start);
@@ -91,7 +92,16 @@ static partial class Program {
                         if(joined)Check(DwmFlush()==0);
                         else System.Threading.Thread.Sleep(1);
                     }while(Running()&&Us(commit)<55000);
-                    long read=Now();
+                    long read=Now(),displayed=0,vblank=0,eligible=0;
+                    if(paced){
+                        // Preserve the original frameRead. Only the scripted sender waits.
+                        do{
+                            Check(GlobalTiming(out displayed,out vblank)==0);
+                            eligible=Now();
+                            if(displayed>0&&Captured(stamp,displayed)<=0&&displayed<=eligible)break;
+                            Check(DwmFlush()==0);
+                        }while(Running()&&Us(read)<24000);
+                    }
                     if(slot>=0){
                         var a=apps[slot];Check(a.ChildOK());
                         hit=Yes(WindowFromPoint(screen)==a.Edit);
@@ -107,7 +117,8 @@ static partial class Program {
                         Relative(begin,start),Relative(commit,start),Relative(frozen.Ready,start),
                         scoped?mouse.X:-1,scoped?mouse.Y:-1,hit,heldSlot,after,err,selection,
                         live?0:Token(block+1)+256*Token(14-block),color,Captured(stamp,start),Relative(read,start),
-                        Captured(ta,start),Captured(tb,start),focus,live?host.Touchpad.Two:0,seen,polls));
+                        Captured(ta,start),Captured(tb,start),focus,live?host.Touchpad.Two:0,seen,polls,
+                        Relative(displayed,start),Relative(vblank,start),Relative(eligible,start))+(live?","+s.Rect(1).X:""));
                     if(live)System.Threading.Thread.Sleep(2);
                 }
                 if(live)File.WriteAllText("pad",host.Touchpad.Summary());
